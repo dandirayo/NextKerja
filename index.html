@@ -657,14 +657,20 @@
 
         <!-- Sub-pane 1: Client Companies Directory -->
         <div id="subpane-clientOverview" class="client-subpane active">
+          <div class="client-dir-toolbar">
+            <input type="text" id="clientDirSearchInput" class="ctrl-input" data-i18n-ph="phSearchClients" placeholder="Cari perusahaan klien atau posisi..." style="min-width: 220px; flex: 1; max-width: 340px;">
+            <button type="button" id="btnAddClientDirect" class="btn-solid" data-i18n="btnAddClientDirect">+ Tambah Perusahaan Klien</button>
+          </div>
           <div tabindex="0" role="region" aria-label="Client Companies" class="table-wrapper">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="colRecCompany">Recommended Company</th>
-                  <th data-i18n="colStatus">Active Candidates</th>
-                  <th data-i18n="colRecPosition">Recommended Positions</th>
-                  <th data-i18n="colEntryTime">Latest Activity</th>
+                  <th data-i18n="colRecCompany">Perusahaan Klien</th>
+                  <th data-i18n="colOpenJobs">Lowongan Aktif</th>
+                  <th data-i18n="colActiveCandidates">Kandidat Aktif</th>
+                  <th data-i18n="colRecPosition">Posisi & Lowongan</th>
+                  <th data-i18n="colEntryTime">Aktivitas Terakhir</th>
+                  <th data-i18n="colClientActions">Aksi</th>
                 </tr>
               </thead>
               <tbody id="clientCompaniesTableBody"></tbody>
@@ -873,7 +879,7 @@
           </div>
 
           <form id="formAddUser" class="user-add-form">
-            <input type="text" id="newUserName" class="ctrl-input" placeholder="Full Name *" required>
+            <input type="text" id="newUserName" class="ctrl-input" placeholder="Full Name *" required minlength="2">
             <input type="email" id="newUserEmail" class="ctrl-input" placeholder="Email Address *" required>
             <select id="newUserRole" class="ctrl-select">
               <option value="consultant">Consultant (Recruiter)</option>
@@ -881,7 +887,7 @@
               <option value="superadmin">Super Admin</option>
               <option value="client">Client HR (External)</option>
             </select>
-            <input type="text" id="newUserClientCompany" class="ctrl-input" placeholder="Client Company (if Client HR)">
+            <input type="text" id="newUserClientCompany" class="ctrl-input" list="masterCompaniesDatalist" placeholder="Client Company *" style="display: none;">
             <button type="submit" class="btn-solid" data-i18n="btnAddUser">+ Add User</button>
           </form>
 
@@ -1079,11 +1085,11 @@
           </div>
           <div class="form-field">
             <label for="recRepeatPosition" data-i18n="fldRecPosition">Recommended Position *</label>
-            <input type="text" id="recRepeatPosition" required placeholder="e.g. Indonesia Pre sales">
+            <input type="text" id="recRepeatPosition" list="masterPositionsDatalist" required placeholder="e.g. Indonesia Pre sales">
           </div>
           <div class="form-field">
             <label for="recRepeatCompany" data-i18n="fldRecCompany">Recommended Company *</label>
-            <input type="text" id="recRepeatCompany" required placeholder="e.g. alauda / Midea / Mico World">
+            <input type="text" id="recRepeatCompany" list="masterCompaniesDatalist" required placeholder="e.g. alauda / Midea / Mico World">
           </div>
           <div class="form-field">
             <label for="recRepeatStatusCode" data-i18n="fldStage">Initial Status Code</label>
@@ -1096,7 +1102,7 @@
           </div>
           <div class="form-field">
             <label for="recRepeatConsultant" data-i18n="fldConsultant">Consultant</label>
-            <input type="text" id="recRepeatConsultant" value="Rina Wijaya">
+            <input type="text" id="recRepeatConsultant" readonly style="background-color: var(--bg-subtle);">
           </div>
 
           <!-- Mandatory Reason Input when 6-mo rule triggers -->
@@ -1214,7 +1220,7 @@
           </div>
           <div class="form-field">
             <label for="addBirthDate" data-i18n="fldBirthDate">Date of Birth</label>
-            <input type="date" id="addBirthDate" value="1999-01-01">
+            <input type="date" id="addBirthDate" min="1950-01-01" max="2009-12-31" value="1999-01-01">
           </div>
           <div class="form-field">
             <label for="addEducation" data-i18n="fldEducation">Education</label>
@@ -1226,7 +1232,7 @@
           </div>
           <div class="form-field">
             <label for="addYears" data-i18n="fldYearsService">Year of Service</label>
-            <input type="number" id="addYears" min="0" max="40" value="4">
+            <input type="number" id="addYears" min="0" max="40" step="1" value="4">
           </div>
           <div class="form-field full">
             <label for="addLanguage" data-i18n="fldLanguages">Languages (comma separated)</label>
@@ -1246,7 +1252,7 @@
           </div>
           <div class="form-field">
             <label for="addPhone" data-i18n="fldPhone">Phone</label>
-            <input type="text" id="addPhone" placeholder="+62 812-xxxx-xxxx">
+            <input type="tel" id="addPhone" inputmode="numeric" data-input-type="phone" maxlength="20" placeholder="+62 812-3456-7890">
           </div>
           <div class="form-field full">
             <label for="addSummary" data-i18n="fldSummary">Professional Summary</label>
@@ -1531,7 +1537,7 @@
           </div>
           <div class="form-field">
             <label for="intInterviewers">Interviewers / Attendees</label>
-            <input type="text" id="intInterviewers" value="Rina Wijaya, Hiring Manager">
+            <input type="text" id="intInterviewers" placeholder="Nama pewawancara / Hiring Manager">
           </div>
           <div class="form-field">
             <label for="intPlatform">Meeting Platform</label>
@@ -1542,8 +1548,8 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="intMeetingLink">Meeting URL / Room</label>
-            <input type="text" id="intMeetingLink" value="https://meet.google.com/tt-meet-rec">
+            <label for="intMeetingLink" id="intMeetingLinkLabel" data-i18n="lblMeetingUrlOrRoom">Meeting URL / Link</label>
+            <input type="text" id="intMeetingLink" placeholder="https://meet.google.com/xxx-xxxx-xxx">
           </div>
           <div class="form-field full">
             <label for="intNotes">Interview Agenda / Focus Notes</label>
@@ -1631,11 +1637,11 @@
           </div>
           <div class="form-field">
             <label for="applyPhone" data-i18n="fldPhone">Phone / WhatsApp *</label>
-            <input type="text" id="applyPhone" required placeholder="+62 812-xxxx-xxxx">
+            <input type="tel" id="applyPhone" inputmode="numeric" data-input-type="phone" maxlength="20" required placeholder="+62 812-3456-7890">
           </div>
           <div class="form-field">
             <label for="applyYears" data-i18n="fldYearsService">Years of Experience</label>
-            <input type="number" id="applyYears" min="0" max="40" value="3">
+            <input type="number" id="applyYears" min="0" max="40" step="1" value="3">
           </div>
           <div class="form-field">
             <label for="applyEducation" data-i18n="fldEducation">Education</label>
@@ -1646,8 +1652,11 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="applySalary" data-i18n="fldSalaryExpectation">Salary Expectation</label>
-            <input type="text" id="applySalary" placeholder="e.g. IDR 15,000,000">
+            <label for="applySalary" data-i18n="lblSalaryExpectationIdr">Salary Expectation (IDR / month)</label>
+            <div class="currency-input-wrap">
+              <span class="currency-prefix">IDR</span>
+              <input type="text" id="applySalary" inputmode="numeric" data-input-type="currency" maxlength="15" placeholder="15.000.000">
+            </div>
           </div>
           <div class="form-field full">
             <label for="applyCoverLetter">Summary / Cover Note</label>
@@ -1672,49 +1681,60 @@
       <form id="formPostJob">
         <div class="modal-body form-grid">
           <div class="form-field">
-            <label for="postJobTitle">Job Title *</label>
-            <input type="text" id="postJobTitle" required placeholder="e.g. Principal Platform Engineer">
+            <label for="postJobTitle" data-i18n="lblJobTitle">Job Title *</label>
+            <input type="text" id="postJobTitle" list="masterPositionsDatalist" required placeholder="e.g. Principal Platform Engineer">
           </div>
           <div class="form-field">
-            <label for="postJobCompany">Client Company *</label>
-            <input type="text" id="postJobCompany" required placeholder="e.g. alauda">
+            <label for="postJobCompany" data-i18n="lblClientCompany">Client Company *</label>
+            <input type="text" id="postJobCompany" list="masterCompaniesDatalist" required placeholder="e.g. alauda">
           </div>
           <div class="form-field">
-            <label for="postJobDepartment">Department</label>
+            <label for="postJobDepartment" data-i18n="lblDepartment">Department</label>
             <input type="text" id="postJobDepartment" value="Engineering">
           </div>
           <div class="form-field">
-            <label for="postJobLocation">Location *</label>
+            <label for="postJobLocation" data-i18n="lblLocation">Location *</label>
             <input type="text" id="postJobLocation" required value="Jakarta (Hybrid)">
           </div>
           <div class="form-field">
-            <label for="postJobType">Employment Type</label>
+            <label for="postJobType" data-i18n="lblEmploymentType">Employment Type</label>
             <select id="postJobType" class="ctrl-select">
               <option value="Full-time">Full-time</option>
               <option value="Contract">Contract (12 Months)</option>
               <option value="Remote">Remote</option>
+              <option value="Hybrid">Hybrid</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="postJobSalary">Salary Budget Range</label>
-            <input type="text" id="postJobSalary" placeholder="e.g. IDR 35M - 45M">
+            <label for="postJobExp" data-i18n="lblMinExperienceYears">Min Experience (Years)</label>
+            <input type="number" id="postJobExp" min="0" max="40" step="1" value="3" placeholder="3">
           </div>
-          <div class="form-field">
-            <label for="postJobExp">Min Experience</label>
-            <input type="text" id="postJobExp" value="5+ Years">
+          <div class="form-field full">
+            <label for="postJobSalaryMin" data-i18n="lblSalaryBudgetRange">Salary Budget Range (IDR / month)</label>
+            <div class="salary-range-inputs">
+              <div class="currency-input-wrap">
+                <span class="currency-prefix">IDR</span>
+                <input type="text" id="postJobSalaryMin" inputmode="numeric" data-input-type="currency" maxlength="15" placeholder="Min (misal: 15.000.000)">
+              </div>
+              <span class="salary-range-sep" aria-hidden="true">–</span>
+              <div class="currency-input-wrap">
+                <span class="currency-prefix">IDR</span>
+                <input type="text" id="postJobSalaryMax" inputmode="numeric" data-input-type="currency" maxlength="15" placeholder="Max (misal: 25.000.000)">
+              </div>
+            </div>
           </div>
-          <div class="form-field">
-            <label for="postJobTags">Key Skills (comma separated)</label>
+          <div class="form-field full">
+            <label for="postJobTags" data-i18n="lblKeySkills">Key Skills (comma separated)</label>
             <input type="text" id="postJobTags" placeholder="Go, Kubernetes, AWS">
           </div>
           <div class="form-field full">
-            <label for="postJobDesc">Role Scope & Requirements *</label>
+            <label for="postJobDesc" data-i18n="lblJobDesc">Role Scope & Requirements *</label>
             <textarea id="postJobDesc" rows="3" required placeholder="Describe core deliverables and required technical stack..."></textarea>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-outlined" data-close-modal data-i18n="btnCancel">Cancel</button>
-          <button type="submit" class="btn-solid">Publish to Career Portal</button>
+          <button type="submit" class="btn-solid" data-i18n="btnPublishJob">Publish to Career Portal</button>
         </div>
       </form>
     </div>
@@ -1732,11 +1752,11 @@
         <div class="modal-body form-grid">
           <div class="form-field">
             <label for="editJobTitle" data-i18n="lblJobTitle">Nama Posisi / Job Title *</label>
-            <input type="text" id="editJobTitle" required placeholder="e.g. Senior Pre-sales Specialist">
+            <input type="text" id="editJobTitle" list="masterPositionsDatalist" required placeholder="e.g. Senior Pre-sales Specialist">
           </div>
           <div class="form-field">
             <label for="editJobCompany" data-i18n="lblClientCompany">Perusahaan Klien *</label>
-            <input type="text" id="editJobCompany" required placeholder="e.g. alauda">
+            <input type="text" id="editJobCompany" list="masterCompaniesDatalist" required placeholder="e.g. alauda">
           </div>
           <div class="form-field">
             <label for="editJobDepartment" data-i18n="lblDepartment">Departemen</label>
@@ -1756,14 +1776,24 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="editJobSalary" data-i18n="lblSalaryRange">Kisaran Gaji / Budget</label>
-            <input type="text" id="editJobSalary" placeholder="e.g. IDR 20,000,000 - 32,000,000">
+            <label for="editJobExp" data-i18n="lblMinExperienceYears">Minimal Pengalaman (Tahun)</label>
+            <input type="number" id="editJobExp" min="0" max="40" step="1" placeholder="3">
           </div>
-          <div class="form-field">
-            <label for="editJobExp" data-i18n="lblMinExp">Minimal Pengalaman</label>
-            <input type="text" id="editJobExp" placeholder="e.g. 3+ yrs">
+          <div class="form-field full">
+            <label for="editJobSalaryMin" data-i18n="lblSalaryBudgetRange">Kisaran Anggaran Gaji (IDR / bulan)</label>
+            <div class="salary-range-inputs">
+              <div class="currency-input-wrap">
+                <span class="currency-prefix">IDR</span>
+                <input type="text" id="editJobSalaryMin" inputmode="numeric" data-input-type="currency" maxlength="15" placeholder="Min (misal: 20.000.000)">
+              </div>
+              <span class="salary-range-sep" aria-hidden="true">–</span>
+              <div class="currency-input-wrap">
+                <span class="currency-prefix">IDR</span>
+                <input type="text" id="editJobSalaryMax" inputmode="numeric" data-input-type="currency" maxlength="15" placeholder="Max (misal: 32.000.000)">
+              </div>
+            </div>
           </div>
-          <div class="form-field">
+          <div class="form-field full">
             <label for="editJobTags" data-i18n="lblKeySkills">Keahlian Utama (Pisahkan koma)</label>
             <input type="text" id="editJobTags" placeholder="Kubernetes, DevOps, Bilingual">
           </div>
@@ -1773,7 +1803,7 @@
           </div>
         </div>
         <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
-          <button type="button" class="btn-outlined" id="btnDeleteJob" style="color: var(--danger-dot); border-color: var(--danger-dot);">Hapus Lowongan</button>
+          <button type="button" class="btn-outlined" id="btnDeleteJob" style="color: var(--danger-dot); border-color: var(--danger-dot);" data-i18n="btnDeleteJob">Hapus Lowongan</button>
           <div style="display: flex; gap: 8px;">
             <button type="button" class="btn-outlined" data-close-modal data-i18n="btnCancel">Cancel</button>
             <button type="submit" class="btn-solid" data-i18n="btnSaveJobChanges">Simpan Perubahan</button>
@@ -1851,6 +1881,10 @@
       </div>
     </div>
   </dialog>
+
+  <!-- Global Master Data Datalists -->
+  <datalist id="masterCompaniesDatalist"></datalist>
+  <datalist id="masterPositionsDatalist"></datalist>
 
   <!-- Client-Side PDF & DOCX Text Extraction Libraries -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>

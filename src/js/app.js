@@ -67,6 +67,184 @@ function isSupportedCvFile(fileName) {
 
 /**
  * ====================================================================
+ * FORM VALIDATION & INPUT SANITIZATION HELPERS
+ * ====================================================================
+ */
+function sanitizePhoneInput(val) {
+  const raw = String(val || "");
+  const hasLeadingPlus = raw.trimStart().startsWith("+");
+  const cleaned = raw.replace(/[^0-9\s\-]/g, "");
+  return (hasLeadingPlus ? "+" : "") + cleaned;
+}
+
+function isValidPhoneNumber(val) {
+  const digits = String(val || "").replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15;
+}
+
+function formatRupiahDigits(val) {
+  const digits = String(val || "").replace(/\D/g, "");
+  if (!digits) return "";
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function parseRupiahDigits(val) {
+  const digits = String(val || "").replace(/\D/g, "");
+  return digits ? parseInt(digits, 10) : 0;
+}
+
+function formatSalaryRangeDisplay(minNum, maxNum) {
+  if (minNum > 0 && maxNum > 0) {
+    return `IDR ${formatRupiahDigits(minNum)} - ${formatRupiahDigits(maxNum)}`;
+  }
+  if (minNum > 0) {
+    return `IDR ${formatRupiahDigits(minNum)}+`;
+  }
+  if (maxNum > 0) {
+    return `Up to IDR ${formatRupiahDigits(maxNum)}`;
+  }
+  return "Competitive";
+}
+
+function parseSalaryRangeToMinMax(str) {
+  if (!str) return { min: "", max: "" };
+  const s = String(str).trim();
+  const parts = s.split(/\s*(?:-|–|—|to|s\/d)\s*/i);
+  const extractAmount = (token) => {
+    if (!token) return 0;
+    const mMatch = token.match(/(\d+(?:[.,]\d+)?)\s*(?:m|jt|juta)\b/i);
+    if (mMatch) {
+      return Math.round(parseFloat(mMatch[1].replace(",", ".")) * 1000000);
+    }
+    const digits = token.replace(/\D/g, "");
+    return digits ? parseInt(digits, 10) : 0;
+  };
+  const minVal = extractAmount(parts[0]);
+  const maxVal = parts.length > 1 ? extractAmount(parts[1]) : 0;
+  return {
+    min: minVal > 0 ? formatRupiahDigits(minVal) : "",
+    max: maxVal > 0 ? formatRupiahDigits(maxVal) : ""
+  };
+}
+
+function isValidEmailAddress(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || "").trim());
+}
+
+function isValidHttpUrl(url) {
+  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(String(url || "").trim());
+}
+
+function isValidPersonName(name) {
+  const trimmed = String(name || "").trim();
+  return trimmed.length >= 2 && /[A-Za-z\u00C0-\u024F]/.test(trimmed);
+}
+
+function isValidBirthDateRange(dateStr) {
+  if (!isValidIsoDateString(dateStr)) return false;
+  const age = calculateAge(dateStr);
+  return age >= 17 && age <= 75;
+}
+
+function resolveCanonicalCompanyName(rawName) {
+  const trimmed = String(rawName || "").trim();
+  if (!trimmed) return "";
+  const existing = (masterCompanies || []).find(c => c.toLowerCase() === trimmed.toLowerCase());
+  return existing || trimmed;
+}
+
+function syncMasterDatalists() {
+  const compList = document.getElementById("masterCompaniesDatalist");
+  if (compList) {
+    const allComps = new Map();
+    (masterCompanies || []).forEach(c => {
+      const tVal = String(c || "").trim();
+      if (tVal && !allComps.has(tVal.toLowerCase())) allComps.set(tVal.toLowerCase(), tVal);
+    });
+    (openJobs || []).forEach(j => {
+      const tVal = String(j.company || "").trim();
+      if (tVal && !allComps.has(tVal.toLowerCase())) allComps.set(tVal.toLowerCase(), tVal);
+    });
+    compList.innerHTML = Array.from(allComps.values())
+      .sort((a, b) => a.localeCompare(b))
+      .map(c => `<option value="${escapeHtml(c)}"></option>`)
+      .join("");
+  }
+  const posList = document.getElementById("masterPositionsDatalist");
+  if (posList) {
+    const allPos = new Map();
+    (masterPositions || []).forEach(p => {
+      const tVal = String(p || "").trim();
+      if (tVal && !allPos.has(tVal.toLowerCase())) allPos.set(tVal.toLowerCase(), tVal);
+    });
+    posList.innerHTML = Array.from(allPos.values())
+      .sort((a, b) => a.localeCompare(b))
+      .map(p => `<option value="${escapeHtml(p)}"></option>`)
+      .join("");
+  }
+}
+
+function syncInterviewPlatformFields() {
+  const platform = document.getElementById("intPlatform")?.value || "Google Meet";
+  const label = document.getElementById("intMeetingLinkLabel");
+  const input = document.getElementById("intMeetingLink");
+  if (!input) return;
+  if (platform === "Onsite Office") {
+    if (label) {
+      label.setAttribute("data-i18n", "lblOnsiteAddress");
+      label.textContent = t("lblOnsiteAddress");
+    }
+    input.placeholder = "e.g. Menara Sudirman Lt. 12, Jakarta";
+    if (/^https?:\/\/meet\.google\.com\/tt-/i.test(input.value)) {
+      input.value = "";
+    }
+  } else {
+    if (label) {
+      label.setAttribute("data-i18n", "lblMeetingUrlOrRoom");
+      label.textContent = t("lblMeetingUrlOrRoom");
+    }
+    input.placeholder = platform === "Zoom Meeting"
+      ? "https://zoom.us/j/1234567890"
+      : "https://meet.google.com/xxx-xxxx-xxx";
+  }
+}
+
+function syncAddUserRoleFields() {
+  const roleVal = document.getElementById("newUserRole")?.value || "consultant";
+  const compInput = document.getElementById("newUserClientCompany");
+  if (!compInput) return;
+  const isClient = roleVal === "client";
+  compInput.style.display = isClient ? "" : "none";
+  compInput.required = isClient;
+  if (!isClient) compInput.value = "";
+}
+
+function bindFormInputSanitizers() {
+  document.querySelectorAll('input[data-input-type="phone"]').forEach(inp => {
+    inp.addEventListener("input", () => {
+      const cleaned = sanitizePhoneInput(inp.value);
+      if (inp.value !== cleaned) inp.value = cleaned;
+    });
+  });
+
+  document.querySelectorAll('input[data-input-type="currency"]').forEach(inp => {
+    inp.addEventListener("input", () => {
+      const formatted = formatRupiahDigits(inp.value);
+      if (inp.value !== formatted) inp.value = formatted;
+    });
+  });
+
+  // Dynamic max birthDate (at least 17 years old)
+  const dobInput = document.getElementById("addBirthDate");
+  if (dobInput) {
+    const maxDob = new Date();
+    maxDob.setFullYear(maxDob.getFullYear() - 17);
+    dobInput.max = maxDob.toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * ====================================================================
  * IN-APP GLASSMORPHISM PROMPT DIALOGS (Custom Confirm & Alert)
  * Replaces native browser alert() and confirm() with centered frosted-glass popups.
  * ====================================================================
@@ -443,6 +621,9 @@ document.addEventListener("DOMContentLoaded", () => {
   systemSettings = getStoredSystemSettings();
 
   bindGlobalEvents();
+  bindFormInputSanitizers();
+  syncMasterDatalists();
+  syncAddUserRoleFields();
   setupDialogLightDismiss();
   restoreFiltersFromUrl();
   applyTranslations();
@@ -594,6 +775,7 @@ function applyRolePermissions() {
   const btnOpenImport = document.getElementById("btnOpenImportModal");
   const btnResetDb = document.getElementById("btnResetDatabase");
   const btnPostJob = document.getElementById("btnOpenPostJobModal");
+  const btnAddClientDirect = document.getElementById("btnAddClientDirect");
   const careerCompFilter = document.getElementById("careerFilterCompany");
 
   const isClient = activeUser.role === "client";
@@ -640,6 +822,7 @@ function applyRolePermissions() {
 
   if (btnResetDb) btnResetDb.style.display = isClient ? "none" : "inline-flex";
   if (btnPostJob) btnPostJob.style.display = isClient ? "none" : "inline-flex";
+  if (btnAddClientDirect) btnAddClientDirect.style.display = isClient ? "none" : "inline-flex";
   if (careerCompFilter) careerCompFilter.style.display = isClient ? "none" : "";
 
   // Client Portal Mode (PRD Role: Klien alauda)
@@ -1097,6 +1280,10 @@ function bindGlobalEvents() {
   document.getElementById("btnRunCvParser")?.addEventListener("click", handleRunCvParser);
   document.getElementById("careerFilterCompany")?.addEventListener("change", renderCareerPortal);
   document.getElementById("careerSearchQuery")?.addEventListener("input", renderCareerPortal);
+  document.getElementById("clientDirSearchInput")?.addEventListener("input", renderClientCompaniesView);
+  document.getElementById("btnAddClientDirect")?.addEventListener("click", openAddClientDirectDialog);
+  document.getElementById("newUserRole")?.addEventListener("change", syncAddUserRoleFields);
+  document.getElementById("intPlatform")?.addEventListener("change", syncInterviewPlatformFields);
   document.getElementById("btnOpenScheduleModal")?.addEventListener("click", () => openScheduleInterviewModal());
   document.getElementById("formScheduleInterview")?.addEventListener("submit", handleScheduleInterviewSubmit);
   document.getElementById("formApplyJob")?.addEventListener("submit", handleApplyJobSubmit);
@@ -2084,7 +2271,7 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 6px; padding: 10px; background: var(--bg-subtle); border: 1px solid var(--border-base); border-radius: var(--radius-sm);">
         <input type="text" id="eduDegreeInput" class="ctrl-input" placeholder="Degree (e.g. Bachelor S1)" style="height: 28px; font-size: 12px;">
         <input type="text" id="eduInstInput" class="ctrl-input" placeholder="University / Institution" style="height: 28px; font-size: 12px;">
-        <input type="text" id="eduYearInput" class="ctrl-input" placeholder="Graduation Year (e.g. 2020)" style="height: 28px; font-size: 12px;">
+        <input type="number" id="eduYearInput" class="ctrl-input" min="1960" max="2035" step="1" placeholder="Graduation Year (e.g. 2020)" style="height: 28px; font-size: 12px;">
         <button type="button" id="btnAddEduHistory" class="btn-outlined" style="height: 28px; font-size: 12px;">+ Add Education</button>
       </div>
       ` : ""}
@@ -2375,11 +2562,21 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
   body.querySelector("#btnAddEduHistory")?.addEventListener("click", () => {
     const degree = body.querySelector("#eduDegreeInput")?.value.trim();
     const institution = body.querySelector("#eduInstInput")?.value.trim();
-    const year = body.querySelector("#eduYearInput")?.value.trim() || "2022";
+    const rawYear = body.querySelector("#eduYearInput")?.value.trim();
+    const yearNum = rawYear ? parseInt(rawYear, 10) : 2022;
     if (!degree || !institution) {
-      showToast("Please fill Degree and Institution name.", "error");
+      showToast(t("msgFillDegreeAndInstitution"));
       return;
     }
+    if (rawYear && (isNaN(yearNum) || yearNum < 1960 || yearNum > 2035)) {
+      showAlertDialog({
+        title: t("alertNotification"),
+        message: t("alertInvalidGradYear"),
+        type: "warning"
+      });
+      return;
+    }
+    const year = String(yearNum);
     if (!Array.isArray(c.educationHistory)) {
       c.educationHistory = [{ degree: c.education || "Bachelor", institution: "Reputable University", year: "2019" }];
     }
@@ -2801,8 +2998,11 @@ function openRecRepeatModal(candidateId) {
     populateCompanyAndPositionSelects(compInput.id, posInput?.id);
   }
 
+  syncMasterDatalists();
   document.getElementById("recRepeatCandidateId").value = c.id;
   document.getElementById("recRepeatCandidateName").value = c.name;
+  const consInput = document.getElementById("recRepeatConsultant");
+  if (consInput) consInput.value = activeUser.name;
   if (posInput && !posInput.value) posInput.value = c.recommendedPosition || "";
   if (compInput && !compInput.value) compInput.value = c.recommendedCompany || "";
   document.getElementById("recRepeatReason").value = "";
@@ -3015,14 +3215,34 @@ async function handleAddCandidateSubmit(e) {
   const birthDate = document.getElementById("addBirthDate")?.value || "1998-01-01";
   const education = document.getElementById("addEducation")?.value || "undergraduate";
   const language = document.getElementById("addLanguage")?.value.trim() || "Indonesian, English";
-  const yearsOfService = parseFloat(document.getElementById("addYears")?.value || "3");
+  const yearsRaw = document.getElementById("addYears")?.value;
+  const yearsOfService = yearsRaw === "" || yearsRaw === undefined ? 0 : parseFloat(yearsRaw);
   const position = document.getElementById("addPositionSelect")?.value.trim();
-  const company = document.getElementById("addCompanySelect")?.value.trim();
+  const company = resolveCanonicalCompanyName(document.getElementById("addCompanySelect")?.value.trim());
   const email = document.getElementById("addEmail")?.value.trim() || "";
-  const phone = document.getElementById("addPhone")?.value.trim() || "";
+  const phone = sanitizePhoneInput(document.getElementById("addPhone")?.value.trim() || "");
   const summary = document.getElementById("addSummary")?.value.trim() || "";
 
-  if (!name) return;
+  if (!isValidPersonName(name)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidPersonName"), type: "warning" });
+    return;
+  }
+  if (email && !isValidEmailAddress(email)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidEmail"), type: "warning" });
+    return;
+  }
+  if (phone && !isValidPhoneNumber(phone)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidPhone"), type: "warning" });
+    return;
+  }
+  if (isNaN(yearsOfService) || yearsOfService < 0 || yearsOfService > 40) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidExperience"), type: "warning" });
+    return;
+  }
+  if (birthDate && !isValidBirthDateRange(birthDate)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidBirthDate"), type: "warning" });
+    return;
+  }
 
   const isDuplicate = candidates.find(item => 
     (item.name.toLowerCase() === name.toLowerCase() && item.birthDate === birthDate) ||
@@ -3568,32 +3788,85 @@ function renderConsultantBusinessHub() {
 }
 
 /**
- * 12B. CLIENT COMPANIES DIRECTORY
+ * 12B. CLIENT COMPANIES DIRECTORY (Synced with Master Data, Open Jobs & Active Candidates)
  */
 function renderClientCompaniesView() {
   const clientTbody = document.getElementById("clientCompaniesTableBody");
   if (!clientTbody) return;
 
   const isClientRole = activeUser.role === "client" && activeUser.clientCompany;
+  const searchQuery = (document.getElementById("clientDirSearchInput")?.value || "").trim().toLowerCase();
   const companyMap = {};
-  candidates.forEach(c => {
+
+  const ensureCompanyEntry = (rawName) => {
+    const clean = String(rawName || "").trim();
+    if (!clean) return null;
+    if (isClientRole && clean.toLowerCase() !== activeUser.clientCompany.toLowerCase()) {
+      return null;
+    }
+    const key = clean.toLowerCase();
+    if (!companyMap[key]) {
+      companyMap[key] = {
+        name: resolveCanonicalCompanyName(clean),
+        openJobsCount: 0,
+        activeCandidates: new Set(),
+        totalRecs: 0,
+        roles: new Set(),
+        latest: ""
+      };
+    }
+    return companyMap[key];
+  };
+
+  // 1. Seed from Master Companies
+  (masterCompanies || []).forEach(comp => ensureCompanyEntry(comp));
+
+  // 2. Merge Open Jobs from Career Portal
+  (openJobs || []).forEach(job => {
+    const entry = ensureCompanyEntry(job.company);
+    if (!entry) return;
+    if ((job.status || "Active").toLowerCase() !== "closed") {
+      entry.openJobsCount += 1;
+    }
+    if (job.title) entry.roles.add(job.title);
+    const posted = String(job.postedDate || "").trim();
+    if (posted && (!entry.latest || posted > entry.latest)) {
+      entry.latest = posted;
+    }
+  });
+
+  // 3. Merge Non-Deleted Candidates & Recommendations
+  (candidates || []).forEach(c => {
+    if (c.isDeleted) return;
     (c.recommendations || []).forEach(r => {
-      const comp = r.company || "Other";
-      if (isClientRole && comp.toLowerCase() !== activeUser.clientCompany.toLowerCase()) {
-        return;
+      const entry = ensureCompanyEntry(r.company);
+      if (!entry) return;
+      entry.totalRecs += 1;
+      const stMeta = STATUS_CODES[r.statusCode];
+      const isActiveRec = r.isActive !== false && !(stMeta && stMeta.isFailed);
+      if (isActiveRec) {
+        entry.activeCandidates.add(c.id);
       }
-      if (!companyMap[comp]) {
-        companyMap[comp] = { name: comp, count: 0, roles: new Set(), latest: r.timestamp };
+      if (r.position) entry.roles.add(r.position);
+      const ts = String(r.timestamp || "").trim();
+      if (ts && (!entry.latest || ts > entry.latest)) {
+        entry.latest = ts;
       }
-      companyMap[comp].count += 1;
-      companyMap[comp].roles.add(r.position);
     });
   });
 
-  if (Object.keys(companyMap).length === 0) {
+  const rows = Object.values(companyMap)
+    .filter(info => {
+      if (!searchQuery) return true;
+      const haystack = `${info.name} ${[...info.roles].join(" ")}`.toLowerCase();
+      return haystack.includes(searchQuery);
+    })
+    .sort((a, b) => (b.latest || "").localeCompare(a.latest || "") || a.name.localeCompare(b.name));
+
+  if (rows.length === 0) {
     clientTbody.innerHTML = `
       <tr>
-        <td colspan="4" style="text-align: center; padding: 36px 16px; color: var(--text-muted); font-size: 13px;">
+        <td colspan="6" style="text-align: center; padding: 36px 16px; color: var(--text-muted); font-size: 13px;">
           ${t("emptyClientList")}
         </td>
       </tr>
@@ -3601,15 +3874,99 @@ function renderClientCompaniesView() {
     return;
   }
 
-  clientTbody.innerHTML = Object.values(companyMap).map(info => `
-    <tr>
-      <th scope="row"><strong>${escapeHtml(info.name)}</strong></th>
-      <td><span class="status-count-badge">${info.count}</span></td>
-      <td style="text-align: left;">${[...info.roles].map(r => escapeHtml(r)).join(" • ")}</td>
-      <td>${escapeHtml(info.latest)}</td>
-    </tr>
-  `).join("");
+  clientTbody.innerHTML = rows.map(info => {
+    const encodedName = encodeURIComponent(info.name);
+    const rolesPreview = [...info.roles];
+    const rolesText = rolesPreview.length > 0
+      ? rolesPreview.slice(0, 4).map(r => escapeHtml(r)).join(" • ") + (rolesPreview.length > 4 ? ` (+${rolesPreview.length - 4})` : "")
+      : `<span style="color: var(--text-muted);">-</span>`;
+    return `
+      <tr>
+        <th scope="row"><strong>${escapeHtml(info.name)}</strong></th>
+        <td><span class="client-stat-pill ${info.openJobsCount > 0 ? "has-items" : ""}">${info.openJobsCount}</span></td>
+        <td>
+          <span class="client-stat-pill ${info.activeCandidates.size > 0 ? "has-items" : ""}">${info.activeCandidates.size}</span>
+          ${info.totalRecs > info.activeCandidates.size ? `<small style="display:block; font-size:10.5px; color:var(--text-muted);">(${info.totalRecs} total)</small>` : ""}
+        </td>
+        <td style="text-align: left;">${rolesText}</td>
+        <td>${escapeHtml(info.latest || "-")}</td>
+        <td>
+          <div class="client-row-actions">
+            <button type="button" class="btn-outlined" style="height: 26px; font-size: 11px; padding: 0 9px;" onclick="jumpToClientJobs(decodeURIComponent('${encodedName}'))">${t("btnViewClientJobs")}</button>
+            <button type="button" class="btn-outlined" style="height: 26px; font-size: 11px; padding: 0 9px;" onclick="jumpToClientCandidates(decodeURIComponent('${encodedName}'))">${t("btnViewClientCandidates")}</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+  syncTableResponsiveLabels();
 }
+
+async function openAddClientDirectDialog() {
+  if (activeUser.role === "client") return;
+  const res = await showInputDialog({
+    title: t("dialogAddClientTitle"),
+    message: t("dialogAddClientMsg"),
+    fields: [
+      {
+        name: "companyName",
+        type: "text",
+        label: t("lblClientCompany"),
+        placeholder: t("phNewClientName"),
+        required: true
+      }
+    ],
+    confirmText: t("btnAddCompany"),
+    cancelText: t("btnCancel"),
+    type: "info"
+  });
+  if (!res || !res.companyName) return;
+  const val = res.companyName.trim();
+  if (!val) return;
+  const exists = masterCompanies.some(c => c.toLowerCase() === val.toLowerCase());
+  if (exists) {
+    showToast(`Client company "${val}" already exists.`);
+    return;
+  }
+  masterCompanies.push(val);
+  saveMasterCompanies(masterCompanies);
+  addAuditLog("ADD_CLIENT_COMPANY", `Client ${val}`, `Added partner client company from Client Directory`);
+  syncMasterDatalists();
+  renderMasterDataLists();
+  renderClientCompaniesView();
+  renderCareerPortal();
+  showToast(`Added client company: ${val}`);
+}
+
+function jumpToClientJobs(companyName) {
+  switchWorkspaceView("clientList");
+  switchClientSubtab("jobs");
+  const filterComp = document.getElementById("careerFilterCompany");
+  if (filterComp) {
+    renderCareerPortal();
+    const matchOpt = Array.from(filterComp.options).find(o => o.value.toLowerCase() === companyName.toLowerCase());
+    filterComp.value = matchOpt ? matchOpt.value : "all";
+    renderCareerPortal();
+  }
+}
+
+function jumpToClientCandidates(companyName) {
+  switchWorkspaceView("resumeLib");
+  const advComp = document.getElementById("advCompany");
+  const advBox = document.getElementById("advSearchBox");
+  if (advComp) {
+    advComp.value = companyName;
+  }
+  if (advBox && !advBox.classList.contains("open")) {
+    advBox.classList.add("open");
+    applyTranslations();
+  }
+  currentPage = 1;
+  renderResumeTable();
+}
+
+window.jumpToClientJobs = jumpToClientJobs;
+window.jumpToClientCandidates = jumpToClientCandidates;
 
 /**
  * 12C. ADVANCED DATA ANALYSIS & DEMOGRAPHICS (DA-01 s.d DA-05)
@@ -3945,9 +4302,27 @@ function handleAddUser(e) {
   const name = document.getElementById("newUserName")?.value.trim();
   const email = document.getElementById("newUserEmail")?.value.trim();
   const role = document.getElementById("newUserRole")?.value || "consultant";
-  const clientCompany = document.getElementById("newUserClientCompany")?.value.trim();
+  const rawClientComp = document.getElementById("newUserClientCompany")?.value.trim() || "";
+  const clientCompany = resolveCanonicalCompanyName(rawClientComp);
 
-  if (!name || !email) return;
+  if (!isValidPersonName(name)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidPersonName"), type: "warning" });
+    return;
+  }
+  if (!isValidEmailAddress(email)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidEmail"), type: "warning" });
+    return;
+  }
+  if (role === "client" && !clientCompany) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertClientCompanyRequired"), type: "warning" });
+    return;
+  }
+
+  if (role === "client" && clientCompany && !masterCompanies.some(c => c.toLowerCase() === clientCompany.toLowerCase())) {
+    masterCompanies.push(clientCompany);
+    saveMasterCompanies(masterCompanies);
+    syncMasterDatalists();
+  }
 
   const roleNames = {
     consultant: "Consultant (Recruiter)",
@@ -3972,7 +4347,9 @@ function handleAddUser(e) {
   saveUsers(USERS);
   addAuditLog("CREATE_USER", `User ${name}`, `Created user account with role ${role}`);
   e.target.reset();
+  syncAddUserRoleFields();
   renderUserManagementList();
+  renderClientCompaniesView();
   showToast(`Created user: ${name} (${role})`);
 }
 
@@ -4344,14 +4721,18 @@ function runDemoScenario(index) {
       switchWorkspaceView("careerPortal");
       setTimeout(() => {
         const modal = document.getElementById("postJobModal");
-        const t = document.getElementById("postJobTitle");
-        const c = document.getElementById("postJobCompany");
-        const s = document.getElementById("postJobSalary");
+        const tEl = document.getElementById("postJobTitle");
+        const cEl = document.getElementById("postJobCompany");
+        const sMin = document.getElementById("postJobSalaryMin");
+        const sMax = document.getElementById("postJobSalaryMax");
+        const expEl = document.getElementById("postJobExp");
         const tags = document.getElementById("postJobTags");
         const desc = document.getElementById("postJobDesc");
-        if (t) t.value = "Principal Staff SRE Engineer";
-        if (c) c.value = "alauda";
-        if (s) s.value = "IDR 42M - 55M / month";
+        if (tEl) tEl.value = "Principal Staff SRE Engineer";
+        if (cEl) cEl.value = "alauda";
+        if (sMin) sMin.value = "42.000.000";
+        if (sMax) sMax.value = "55.000.000";
+        if (expEl) expEl.value = "5";
         if (tags) tags.value = "Kubernetes, Terraform, Prometheus, Go";
         if (desc) desc.value = "Lead platform reliability engineering and multi-region Kubernetes cluster automation across APAC enterprise clients.";
         modal?.showModal();
@@ -4451,6 +4832,7 @@ function renderMasterDataLists() {
   renderMasterChipList(document.getElementById("settingsPositionList"), masterPositions, "deleteMasterPosition");
   renderMasterChipList(document.getElementById("settingsLanguageList"), masterLanguages, "deleteMasterLanguage");
   renderMasterChipList(document.getElementById("settingsCountryList"), masterCountries, "deleteMasterCountry");
+  syncMasterDatalists();
 
   const statusDictBody = document.getElementById("settingsStatusDictTableBody");
   if (statusDictBody) {
@@ -4499,11 +4881,14 @@ function addMasterDictionaryItem(e, inputId, list, saveFn, label) {
   const input = document.getElementById(inputId);
   const val = input?.value.trim();
   if (!val) return;
-  if (!list.includes(val)) {
+  const exists = list.some(item => String(item).toLowerCase() === val.toLowerCase());
+  if (!exists) {
     list.push(val);
     saveFn(list);
     input.value = "";
     renderMasterDataLists();
+    renderClientCompaniesView();
+    renderCareerPortal();
     showToast(`Added ${label}: ${val}`);
   } else {
     showToast(`${label} "${val}" already exists.`);
@@ -4677,15 +5062,21 @@ function renderCareerPortal() {
 
   const isClientRole = activeUser.role === "client" && activeUser.clientCompany;
 
-  // Populate company filter if not populated yet
-  if (filterComp && filterComp.options.length <= 1) {
-    const companies = [...new Set(openJobs.map(j => j.company))].sort();
-    companies.forEach(comp => {
-      const opt = document.createElement("option");
-      opt.value = comp;
-      opt.textContent = comp;
-      filterComp.appendChild(opt);
+  // Dynamically rebuild company filter preserving current selection
+  if (filterComp) {
+    const prevVal = filterComp.value || "all";
+    const companySet = new Map();
+    openJobs.forEach(j => {
+      const cName = resolveCanonicalCompanyName(j.company);
+      if (cName && !companySet.has(cName.toLowerCase())) {
+        companySet.set(cName.toLowerCase(), cName);
+      }
     });
+    const companies = Array.from(companySet.values()).sort((a, b) => a.localeCompare(b));
+    filterComp.innerHTML = `<option value="all">${escapeHtml(t("optAllCompanies"))}</option>` +
+      companies.map(comp => `<option value="${escapeHtml(comp)}">${escapeHtml(comp)}</option>`).join("");
+    const matchPrev = Array.from(filterComp.options).find(o => o.value.toLowerCase() === prevVal.toLowerCase());
+    filterComp.value = matchPrev ? matchPrev.value : "all";
   }
 
   const selectedComp = isClientRole ? activeUser.clientCompany : (filterComp ? filterComp.value : "all");
@@ -4738,10 +5129,14 @@ function renderCareerPortal() {
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             <span>Edit</span>
           </button>
-          ` : ""}
           <button type="button" class="btn-solid" onclick="openApplyJobModal('${job.id}')" style="height: 28px; font-size: 11.5px; padding: 0 12px;">
             ${t("btnApplyJob")}
           </button>
+          ` : `
+          <button type="button" class="btn-outlined" onclick="jumpToClientCandidates(decodeURIComponent('${encodeURIComponent(job.company)}'))" style="height: 28px; font-size: 11.5px; padding: 0 12px;">
+            ${t("btnViewClientCandidates")}
+          </button>
+          `}
         </div>
       </div>
     </div>
@@ -4780,19 +5175,28 @@ function handleApplyJobSubmit(e) {
   const jobId = document.getElementById("applyJobId")?.value;
   const fullName = document.getElementById("applyFullName")?.value.trim();
   const email = document.getElementById("applyEmail")?.value.trim();
-  const phone = document.getElementById("applyPhone")?.value.trim();
-  const years = parseInt(document.getElementById("applyYears")?.value, 10) || 0;
+  const phone = sanitizePhoneInput(document.getElementById("applyPhone")?.value.trim() || "");
+  const yearsRaw = document.getElementById("applyYears")?.value;
+  const years = yearsRaw === "" || yearsRaw === undefined ? 0 : parseInt(yearsRaw, 10);
   const education = document.getElementById("applyEducation")?.value || "undergraduate";
-  const salary = document.getElementById("applySalary")?.value.trim() || "Negotiable";
+  const salaryNum = parseRupiahDigits(document.getElementById("applySalary")?.value);
+  const salary = salaryNum > 0 ? `IDR ${formatRupiahDigits(salaryNum)}` : "Negotiable";
   const coverLetter = document.getElementById("applyCoverLetter")?.value.trim();
 
-  if (!fullName || !email) {
-    showAlertDialog({
-      title: t("alertNotification"),
-      message: t("alertFillRequired"),
-      type: "warning",
-      okText: t("btnUnderstood")
-    });
+  if (!isValidPersonName(fullName)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidPersonName"), type: "warning", okText: t("btnUnderstood") });
+    return;
+  }
+  if (!isValidEmailAddress(email)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidEmail"), type: "warning", okText: t("btnUnderstood") });
+    return;
+  }
+  if (!isValidPhoneNumber(phone)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidPhone"), type: "warning", okText: t("btnUnderstood") });
+    return;
+  }
+  if (isNaN(years) || years < 0 || years > 40) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidExperience"), type: "warning", okText: t("btnUnderstood") });
     return;
   }
 
@@ -5282,10 +5686,16 @@ function openScheduleInterviewModal(candidateId = null, defaultDateStr = null) {
     }
   }
 
+  const intvInput = document.getElementById("intInterviewers");
+  if (intvInput && !intvInput.value.trim()) {
+    intvInput.value = `${activeUser.name}, Hiring Manager`;
+  }
+
   if (meetInput && (!meetInput.value || meetInput.value.includes("tt-meet-rec"))) {
     meetInput.value = `https://meet.google.com/tt-${Math.random().toString(36).substring(2, 6)}-${Math.random().toString(36).substring(2, 5)}`;
   }
 
+  syncInterviewPlatformFields();
   dialog.showModal();
 }
 
@@ -5330,8 +5740,18 @@ function handleScheduleInterviewSubmit(e) {
   const dateTime = document.getElementById("intDateTime")?.value;
   const platform = document.getElementById("intPlatform")?.value || "Google Meet";
   const interviewers = document.getElementById("intInterviewers")?.value.trim() || activeUser.name;
-  const meetingLink = document.getElementById("intMeetingLink")?.value.trim() || "https://meet.google.com/tt-meet";
+  const meetingLink = document.getElementById("intMeetingLink")?.value.trim() || "";
   const notes = document.getElementById("intNotes")?.value.trim() || "";
+
+  if (!dateTime) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidDate"), type: "warning" });
+    return;
+  }
+  if (platform !== "Onsite Office" && meetingLink && !isValidHttpUrl(meetingLink)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidMeetingUrl"), type: "warning" });
+    return;
+  }
+  const finalMeetingLink = meetingLink || (platform === "Onsite Office" ? "Onsite Client Office" : "https://meet.google.com/tt-meet");
 
   const newIntId = `INT-${Math.floor(1000 + Math.random() * 9000)}`;
   const interviewRecord = {
@@ -5344,7 +5764,7 @@ function handleScheduleInterviewSubmit(e) {
     dateTime: dateTime,
     platform: platform,
     interviewers: interviewers,
-    meetingLink: meetingLink,
+    meetingLink: finalMeetingLink,
     notes: notes,
     status: "Scheduled"
   };
@@ -6271,10 +6691,13 @@ function autoFillApplyJobForm(extracted, sourceLabel = "CV") {
 
   fillApply("applyFullName", extracted.name);
   fillApply("applyEmail", extracted.email);
-  fillApply("applyPhone", extracted.phone);
+  fillApply("applyPhone", sanitizePhoneInput(extracted.phone));
   if (extracted.years !== undefined) fillApply("applyYears", extracted.years);
   fillApply("applyEducation", extracted.education);
-  fillApply("applySalary", extracted.salaryExpectation);
+  if (extracted.salaryExpectation) {
+    const parsedSal = parseSalaryRangeToMinMax(extracted.salaryExpectation);
+    fillApply("applySalary", parsedSal.min || formatRupiahDigits(extracted.salaryExpectation));
+  }
   fillApply("applyCoverLetter", extracted.summary);
 
   const statusText = document.getElementById("applyCvStatusText");
@@ -6914,12 +7337,12 @@ function handleAcceptOfferEsign() {
   const sigName = document.getElementById("offerSignatureInput")?.value.trim();
 
   if (!candId) return;
-  if (!startDate) {
-    alert("Confirmed Joining / Start Date is required before accepting offer (Code 31).");
+  if (!startDate || !isValidIsoDateString(startDate)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertOfferStartDateRequired"), type: "warning" });
     return;
   }
-  if (!sigName) {
-    alert("Please type the candidate's full name as Digital E-Signature.");
+  if (!isValidPersonName(sigName)) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertOfferSignatureRequired"), type: "warning" });
     return;
   }
 
@@ -6998,14 +7421,22 @@ function openEditJobModal(jobId) {
     if (el) el.value = val || "";
   };
 
+  syncMasterDatalists();
   setValue("editJobId", job.id);
   setValue("editJobTitle", job.title);
   setValue("editJobCompany", job.company);
   setValue("editJobDepartment", job.department || "Engineering");
   setValue("editJobLocation", job.location || "Jakarta");
   setValue("editJobType", job.type || "Full-time");
-  setValue("editJobSalary", job.salaryRange || "");
-  setValue("editJobExp", job.experienceReq || job.experienceRequired || "3+ yrs");
+
+  const parsedSal = parseSalaryRangeToMinMax(job.salaryRange || "");
+  setValue("editJobSalaryMin", parsedSal.min);
+  setValue("editJobSalaryMax", parsedSal.max);
+
+  const rawExp = String(job.experienceReq || job.experienceRequired || "3");
+  const expNumMatch = rawExp.match(/\d+/);
+  setValue("editJobExp", expNumMatch ? expNumMatch[0] : "3");
+
   setValue("editJobTags", (job.tags || []).join(", "));
   setValue("editJobDesc", job.description || "");
 
@@ -7016,12 +7447,14 @@ function handleEditJobSubmit(e) {
   e.preventDefault();
   const jobId = document.getElementById("editJobId")?.value;
   const title = document.getElementById("editJobTitle")?.value.trim();
-  const company = document.getElementById("editJobCompany")?.value.trim();
+  const company = resolveCanonicalCompanyName(document.getElementById("editJobCompany")?.value.trim());
   const department = document.getElementById("editJobDepartment")?.value.trim() || "Engineering";
   const location = document.getElementById("editJobLocation")?.value.trim() || "Jakarta";
   const type = document.getElementById("editJobType")?.value || "Full-time";
-  const salaryRange = document.getElementById("editJobSalary")?.value.trim() || "Competitive";
-  const exp = document.getElementById("editJobExp")?.value.trim() || "3+ yrs";
+  const minSal = parseRupiahDigits(document.getElementById("editJobSalaryMin")?.value);
+  const maxSal = parseRupiahDigits(document.getElementById("editJobSalaryMax")?.value);
+  const expRaw = document.getElementById("editJobExp")?.value;
+  const expNum = expRaw === "" || expRaw === undefined ? 0 : parseInt(expRaw, 10);
   const tagsRaw = document.getElementById("editJobTags")?.value.trim() || "";
   const description = document.getElementById("editJobDesc")?.value.trim();
 
@@ -7034,9 +7467,34 @@ function handleEditJobSubmit(e) {
     return;
   }
 
+  if (minSal > 0 && maxSal > 0 && maxSal < minSal) {
+    showAlertDialog({
+      title: t("alertNotification"),
+      message: t("alertInvalidSalaryRange"),
+      type: "warning"
+    });
+    return;
+  }
+
+  if (isNaN(expNum) || expNum < 0 || expNum > 40) {
+    showAlertDialog({
+      title: t("alertNotification"),
+      message: t("alertInvalidExperience"),
+      type: "warning"
+    });
+    return;
+  }
+
+  const salaryRange = formatSalaryRangeDisplay(minSal, maxSal);
+  const expLabel = `${expNum}+ Years`;
+
   const idx = openJobs.findIndex(j => j.id === jobId);
   if (idx < 0) {
-    alert("Lowongan tidak ditemukan.");
+    showAlertDialog({
+      title: t("alertNotification"),
+      message: t("msgJobNotFound"),
+      type: "warning"
+    });
     return;
   }
 
@@ -7048,26 +7506,27 @@ function handleEditJobSubmit(e) {
     location,
     type,
     salaryRange,
-    experienceReq: exp,
-    experienceRequired: exp,
+    experienceReq: expLabel,
+    experienceRequired: expLabel,
     tags: tagsRaw ? tagsRaw.split(",").map(s => s.trim()).filter(Boolean) : [department],
     description
   };
 
   saveOpenJobs(openJobs);
 
-  if (!masterCompanies.includes(company)) {
+  if (!masterCompanies.some(c => c.toLowerCase() === company.toLowerCase())) {
     masterCompanies.push(company);
     saveMasterCompanies(masterCompanies);
   }
-  if (!masterPositions.includes(title)) {
+  if (!masterPositions.some(p => p.toLowerCase() === title.toLowerCase())) {
     masterPositions.push(title);
     saveMasterPositions(masterPositions);
   }
 
+  syncMasterDatalists();
   addAuditLog("UPDATE_JOB_ORDER", `Job ${title}`, `Updated requisition details at ${company}`);
   document.getElementById("editJobModal")?.close();
-  renderCareerPortal();
+  renderAllViews();
   showToast(`Lowongan "${title}" berhasil diperbarui!`);
 }
 
@@ -7091,25 +7550,56 @@ async function handleDeleteJob() {
   openJobs = openJobs.filter(j => j.id !== jobId);
   saveOpenJobs(openJobs);
 
+  syncMasterDatalists();
   addAuditLog("DELETE_JOB_ORDER", `Job ${job.title}`, `Removed requisition at ${job.company}`);
   document.getElementById("editJobModal")?.close();
-  renderCareerPortal();
+  renderAllViews();
   showToast(`Lowongan "${job.title}" telah dihapus.`);
 }
 
 function handlePostJobSubmit(e) {
   e.preventDefault();
   const title = document.getElementById("postJobTitle")?.value.trim();
-  const company = document.getElementById("postJobCompany")?.value.trim();
+  const company = resolveCanonicalCompanyName(document.getElementById("postJobCompany")?.value.trim());
   const department = document.getElementById("postJobDepartment")?.value.trim() || "Engineering";
   const location = document.getElementById("postJobLocation")?.value.trim() || "Jakarta";
   const type = document.getElementById("postJobType")?.value || "Full-time";
-  const salaryRange = document.getElementById("postJobSalary")?.value.trim() || "Competitive";
-  const exp = document.getElementById("postJobExp")?.value.trim() || "3+ Years";
+  const minSal = parseRupiahDigits(document.getElementById("postJobSalaryMin")?.value);
+  const maxSal = parseRupiahDigits(document.getElementById("postJobSalaryMax")?.value);
+  const expRaw = document.getElementById("postJobExp")?.value;
+  const expNum = expRaw === "" || expRaw === undefined ? 0 : parseInt(expRaw, 10);
   const tagsRaw = document.getElementById("postJobTags")?.value.trim() || "";
   const description = document.getElementById("postJobDesc")?.value.trim();
 
-  if (!title || !company || !description) return;
+  if (!title || !company || !description) {
+    showAlertDialog({
+      title: t("alertNotification"),
+      message: t("alertFillJobRequired"),
+      type: "warning"
+    });
+    return;
+  }
+
+  if (minSal > 0 && maxSal > 0 && maxSal < minSal) {
+    showAlertDialog({
+      title: t("alertNotification"),
+      message: t("alertInvalidSalaryRange"),
+      type: "warning"
+    });
+    return;
+  }
+
+  if (isNaN(expNum) || expNum < 0 || expNum > 40) {
+    showAlertDialog({
+      title: t("alertNotification"),
+      message: t("alertInvalidExperience"),
+      type: "warning"
+    });
+    return;
+  }
+
+  const salaryRange = formatSalaryRangeDisplay(minSal, maxSal);
+  const expLabel = `${expNum}+ Years`;
 
   const newJob = {
     id: generateUniqueJobId(),
@@ -7119,8 +7609,10 @@ function handlePostJobSubmit(e) {
     location,
     type,
     salaryRange,
-    experienceRequired: exp,
+    experienceReq: expLabel,
+    experienceRequired: expLabel,
     postedDate: new Date().toISOString().slice(0, 10),
+    status: "Active",
     tags: tagsRaw ? tagsRaw.split(",").map(s => s.trim()).filter(Boolean) : [department],
     description
   };
@@ -7128,23 +7620,19 @@ function handlePostJobSubmit(e) {
   openJobs.unshift(newJob);
   saveOpenJobs(openJobs);
 
-  if (!masterCompanies.includes(company)) {
+  if (!masterCompanies.some(c => c.toLowerCase() === company.toLowerCase())) {
     masterCompanies.push(company);
     saveMasterCompanies(masterCompanies);
   }
-  if (!masterPositions.includes(title)) {
+  if (!masterPositions.some(p => p.toLowerCase() === title.toLowerCase())) {
     masterPositions.push(title);
     saveMasterPositions(masterPositions);
   }
 
+  syncMasterDatalists();
   addAuditLog("POST_JOB_ORDER", `Job ${title}`, `Published new open requisition at ${company}`);
   e.target.reset();
   document.getElementById("postJobModal")?.close();
-
-  const filterComp = document.getElementById("careerFilterCompany");
-  if (filterComp) {
-    filterComp.innerHTML = `<option value="all">${t("optAllCompanies")}</option>`;
-  }
 
   renderAllViews();
   showToast(`Published job order "${title}" to Public Career Portal!`);
@@ -7259,7 +7747,7 @@ function importFullDatabaseJson(file) {
     try {
       const parsed = JSON.parse(String(ev.target?.result || "{}"));
       if (!Array.isArray(parsed.candidates)) {
-        alert("Invalid backup file: missing candidates array.");
+        showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidBackupJson"), type: "danger" });
         return;
       }
       candidates = parsed.candidates;
@@ -7277,7 +7765,7 @@ function importFullDatabaseJson(file) {
       renderAllViews();
       showToast(`Restored database backup (${candidates.length} candidates)!`);
     } catch (err) {
-      alert(`Failed to parse JSON backup: ${err.message}`);
+      showAlertDialog({ title: t("alertNotification"), message: t("alertFailedParseBackup").replace("{error}", err.message), type: "danger" });
     }
   };
   reader.readAsText(file);
