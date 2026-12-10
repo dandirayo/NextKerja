@@ -5,23 +5,54 @@
  */
 
 const STORAGE_KEYS = {
-  CANDIDATES: "temutalenta_candidates_clean_v1",
-  LANG: "temutalenta_lang_v4",
+  CANDIDATES: "nextkerja_candidates_clean_v1",
+  LANG: "nextkerja_lang_v4",
   COLOR_SCHEME: "color-scheme",
-  VISIBLE_COLS: "temutalenta_visible_cols_v4",
-  AUDIT_LOGS: "temutalenta_audit_logs_v4",
-  PAGE_SIZE: "temutalenta_page_size_v4",
-  ACTIVE_USER: "temutalenta_active_user_v5",
-  NOTIFICATIONS: "temutalenta_notifications_clean_v1",
-  MASTER_COMPANIES: "temutalenta_master_companies_v4",
-  MASTER_POSITIONS: "temutalenta_master_positions_v4",
-  USERS: "temutalenta_users_v5",
-  OPEN_JOBS: "temutalenta_open_jobs_v4",
-  INTERVIEWS: "temutalenta_interviews_clean_v1",
-  SETTINGS: "temutalenta_system_settings_v1",
-  MASTER_LANGUAGES: "temutalenta_master_languages_v1",
-  MASTER_COUNTRIES: "temutalenta_master_countries_v1"
+  VISIBLE_COLS: "nextkerja_visible_cols_v4",
+  AUDIT_LOGS: "nextkerja_audit_logs_v4",
+  PAGE_SIZE: "nextkerja_page_size_v4",
+  ACTIVE_USER: "nextkerja_active_user_v5",
+  NOTIFICATIONS: "nextkerja_notifications_clean_v1",
+  MASTER_COMPANIES: "nextkerja_master_companies_v4",
+  MASTER_POSITIONS: "nextkerja_master_positions_v4",
+  USERS: "nextkerja_users_v5",
+  OPEN_JOBS: "nextkerja_open_jobs_v4",
+  INTERVIEWS: "nextkerja_interviews_clean_v1",
+  SETTINGS: "nextkerja_system_settings_v1",
+  MASTER_LANGUAGES: "nextkerja_master_languages_v1",
+  MASTER_COUNTRIES: "nextkerja_master_countries_v1"
 };
+
+const LEGACY_STORAGE_KEY_MAP = [
+  ["temutalenta_candidates_clean_v1", STORAGE_KEYS.CANDIDATES],
+  ["temutalenta_lang_v4", STORAGE_KEYS.LANG],
+  ["temutalenta_visible_cols_v4", STORAGE_KEYS.VISIBLE_COLS],
+  ["temutalenta_audit_logs_v4", STORAGE_KEYS.AUDIT_LOGS],
+  ["temutalenta_page_size_v4", STORAGE_KEYS.PAGE_SIZE],
+  ["temutalenta_active_user_v5", STORAGE_KEYS.ACTIVE_USER],
+  ["temutalenta_notifications_clean_v1", STORAGE_KEYS.NOTIFICATIONS],
+  ["temutalenta_master_companies_v4", STORAGE_KEYS.MASTER_COMPANIES],
+  ["temutalenta_master_positions_v4", STORAGE_KEYS.MASTER_POSITIONS],
+  ["temutalenta_users_v5", STORAGE_KEYS.USERS],
+  ["temutalenta_open_jobs_v4", STORAGE_KEYS.OPEN_JOBS],
+  ["temutalenta_interviews_clean_v1", STORAGE_KEYS.INTERVIEWS],
+  ["temutalenta_system_settings_v1", STORAGE_KEYS.SETTINGS],
+  ["temutalenta_master_languages_v1", STORAGE_KEYS.MASTER_LANGUAGES],
+  ["temutalenta_master_countries_v1", STORAGE_KEYS.MASTER_COUNTRIES]
+];
+
+function migrateLegacyStorageKeys() {
+  try {
+    LEGACY_STORAGE_KEY_MAP.forEach(([oldKey, newKey]) => {
+      if (localStorage.getItem(newKey) === null) {
+        const legacyVal = localStorage.getItem(oldKey);
+        if (legacyVal !== null) {
+          localStorage.setItem(newKey, legacyVal);
+        }
+      }
+    });
+  } catch (e) {}
+}
 
 // Users & Roles sesuai PRD NextKerja (SuperAdmin, Manager, Consultant, Client)
 const INITIAL_USERS = [
@@ -483,7 +514,12 @@ const I18N = {
     alertOfferSignatureRequired: "Please type the candidate's full name as Digital E-Signature.",
     alertInvalidBackupJson: "Invalid backup file: missing candidates array.",
     alertFailedParseBackup: "Failed to parse JSON backup: {error}",
-    optUnassignedNew: "-- Not Assigned Yet (Code 0 New) --"
+    optUnassignedNew: "-- Not Assigned Yet (Code 0 New) --",
+    btnFilter: "Filters",
+    btnResetShort: "Reset",
+    btnImportShort: "Import",
+    btnExportShort: "Export",
+    lblColsShort: "Columns"
   },
   id: {
     navTalentMgmt: "Manajemen Talenta",
@@ -912,7 +948,12 @@ const I18N = {
     alertOfferSignatureRequired: "Ketik nama lengkap kandidat sebagai Tanda Tangan Digital (E-Signature).",
     alertInvalidBackupJson: "File cadangan tidak valid: data kandidat tidak ditemukan.",
     alertFailedParseBackup: "Gagal membaca file cadangan JSON: {error}",
-    optUnassignedNew: "-- Belum Ditentukan (Kandidat Baru Kode 0) --"
+    optUnassignedNew: "-- Belum Ditentukan (Kandidat Baru Kode 0) --",
+    btnFilter: "Filter",
+    btnResetShort: "Reset",
+    btnImportShort: "Impor",
+    btnExportShort: "Ekspor",
+    lblColsShort: "Kolom"
   }
 };
 

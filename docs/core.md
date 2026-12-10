@@ -1,6 +1,6 @@
-# Knowledge Core: NextKerja (TemuTalenta)
+# Knowledge Core: Next Kerja (NextKerja)
 
-Dokumen ini mendefinisikan seluruh arsitektur inti, struktur data, kamus status pipeline dua digit, aturan validasi bisnis rekrutmen, kontrol akses berbasis peran (RBAC), standar dialog & UX, serta sistem desain visual resmi untuk platform **NextKerja (TemuTalenta)**.
+Dokumen ini mendefinisikan seluruh arsitektur inti, struktur data, kamus status pipeline dua digit, aturan validasi bisnis rekrutmen, kontrol akses berbasis peran (RBAC), standar dialog & UX, serta sistem desain visual resmi untuk platform **Next Kerja (`NextKerja`)** (`https://dandirayo.github.io/NextKerja/`).
 
 ---
 

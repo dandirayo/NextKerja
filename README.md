@@ -1,6 +1,6 @@
-# NextKerja (Enterprise Recruitment & Resume Library)
+# Next Kerja (`NextKerja`) — Enterprise Recruitment & Resume Library
 
-Sistem manajemen rekrutmen konsultan dan pustaka resume (*Applicant Tracking System & Resume Library*) berstandar enterprise yang berjalan mandiri (*Offline-First*).
+Sistem manajemen rekrutmen konsultan dan pustaka resume (*Applicant Tracking System & Resume Library*) berstandar enterprise yang berjalan mandiri (*Offline-First*) dan siap deploy di GitHub Pages (`https://dandirayo.github.io/NextKerja/`).
 
 ---
 

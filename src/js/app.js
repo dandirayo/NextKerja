@@ -602,6 +602,9 @@ window.showAlertDialog = showAlertDialog;
 window.showInputDialog = showInputDialog;
 
 document.addEventListener("DOMContentLoaded", () => {
+  if (typeof migrateLegacyStorageKeys === "function") {
+    migrateLegacyStorageKeys();
+  }
   initThemeState();
   currentLang = getStoredLang();
   candidates = getStoredCandidates();
@@ -726,8 +729,13 @@ function applyTranslations() {
 
   const advBox = document.getElementById("advSearchBox");
   const advBtn = document.getElementById("btnToggleAdvSearch");
+  const advLabel = document.getElementById("advSearchBtnLabel");
   if (advBtn && advBox) {
-    advBtn.textContent = advBox.classList.contains("open") ? t("btnHideAdvSearch") : t("btnAdvSearch");
+    const isOpen = advBox.classList.contains("open");
+    advBtn.classList.toggle("is-active", isOpen);
+    if (advLabel) {
+      advLabel.textContent = t("btnFilter");
+    }
   }
 }
 
@@ -1695,16 +1703,75 @@ function getFilteredCandidates() {
   });
 }
 
+function updateActiveFilterBadge() {
+  const badge = document.getElementById("advFilterActiveBadge");
+  const advBtn = document.getElementById("btnToggleAdvSearch");
+  if (!badge) return;
+
+  let activeCount = 0;
+  const textIds = ["advNationality", "advMinAge", "advMaxAge", "advMinService", "advMaxService", "advPosition", "advDateFrom", "advDateTo", "advLanguage", "advCompany"];
+  textIds.forEach(id => {
+    if ((document.getElementById(id)?.value || "").trim()) activeCount++;
+  });
+  ["advGender", "advEducation", "advOwner"].forEach(id => {
+    const v = document.getElementById(id)?.value;
+    if (v && v !== "all") activeCount++;
+  });
+  const arch = document.getElementById("advArchiveMode")?.value;
+  if (arch && arch !== "active") activeCount++;
+
+  badge.textContent = String(activeCount);
+  badge.style.display = activeCount > 0 ? "inline-flex" : "none";
+  if (advBtn) {
+    const advBox = document.getElementById("advSearchBox");
+    advBtn.classList.toggle("is-active", activeCount > 0 || Boolean(advBox?.classList.contains("open")));
+  }
+}
+
+function updateStageTabCounts() {
+  const archiveMode = document.getElementById("advArchiveMode")?.value || "active";
+  const isClientRole = activeUser.role === "client" && activeUser.clientCompany;
+  const counts = { all: 0, new: 0, pending: 0, pass: 0, interview: 0, offer: 0, failed: 0, entry: 0 };
+
+  (candidates || []).forEach(c => {
+    const isArchived = Boolean(c.isDeleted);
+    if (archiveMode === "active" && isArchived) return;
+    if (archiveMode === "archived" && !isArchived) return;
+    if (isClientRole) {
+      const matchClient = (c.recommendations || []).some(r => r.company.toLowerCase() === activeUser.clientCompany.toLowerCase()) ||
+                          (c.recommendedCompany || "").toLowerCase() === activeUser.clientCompany.toLowerCase();
+      if (!matchClient) return;
+    }
+    counts.all++;
+    const tab = getStageTabForCode(computeCandidateBadge(c));
+    if (counts[tab] !== undefined) counts[tab]++;
+  });
+
+  document.querySelectorAll(".stage-count[data-stage-count]").forEach(el => {
+    const key = el.getAttribute("data-stage-count");
+    const val = counts[key] ?? 0;
+    el.textContent = String(val);
+    el.style.display = (key === "all" || val > 0) ? "inline-flex" : "none";
+  });
+}
+
 function renderResumeTable() {
   const theadRow = document.getElementById("resumeTableHeadRow");
   const tbody = document.getElementById("resumeTableBody");
+  const tableEl = document.getElementById("resumeDataTable");
   const footerCount = document.getElementById("tableFooterCount");
   const pageIndicator = document.getElementById("tablePageIndicator");
   const prevBtn = document.getElementById("btnPrevPage");
   const nextBtn = document.getElementById("btnNextPage");
   if (!theadRow || !tbody) return;
 
+  updateStageTabCounts();
+  updateActiveFilterBadge();
+
   const activeCols = ALL_COLUMNS.filter(c => visibleColumns.includes(c.id));
+  if (tableEl) {
+    tableEl.classList.toggle("data-table--simple", activeCols.length <= 6);
+  }
 
   const sortableCols = {
     candidate: "string",

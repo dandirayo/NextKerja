@@ -1,12 +1,12 @@
-# Blueprint Perencanaan: TemuTalenta (Enterprise Recruitment & Resume Library)
+# Blueprint Perencanaan: Next Kerja (Enterprise Recruitment & Resume Library)
 
-Dokumen ini memuat cetak biru arsitektur, alur operasional konsultan rekrutmen, skema data kandidat & rekomendasi, serta peta jalan pengembangan platform **TemuTalenta**.
+Dokumen ini memuat cetak biru arsitektur, alur operasional konsultan rekrutmen, skema data kandidat & rekomendasi, serta peta jalan pengembangan platform **Next Kerja (`NextKerja`)**.
 
 ---
 
 ## 1. Ringkasan Eksekutif
 
-**TemuTalenta** adalah platform manajemen rekrutmen terpadu (*Applicant Tracking System & Consultant Resume Library*) yang memfasilitasi konsultan rekrutmen dan tim HR dalam mengelola ribuan resume kandidat, memfilter kualifikasi multibahasa, serta melacak riwayat pengajuan kandidat ke berbagai perusahaan mitra (*Recommended Repeat & Recommended List*).
+**Next Kerja** adalah platform manajemen rekrutmen terpadu (*Applicant Tracking System & Consultant Resume Library*) yang memfasilitasi konsultan rekrutmen dan tim HR dalam mengelola ribuan resume kandidat, memfilter kualifikasi multibahasa, serta melacak riwayat pengajuan kandidat ke berbagai perusahaan mitra (*Recommended Repeat & Recommended List*).
 
 ### Fitur Pilar Utama:
 - **Single-User Full Control (AUL SuperAdmin)**: Mode deployment satu pengguna terpadu dengan hak akses penuh (*SuperAdmin*) ke seluruh fungsi tanpa restriksi.
