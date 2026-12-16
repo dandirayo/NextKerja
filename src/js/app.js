@@ -940,9 +940,16 @@ function syncTableResponsiveLabels() {
         const span = btn.querySelector("span[data-i18n], span:not(.sort-icons):not(.sort-icon-wrap)");
         labelText = (span ? span.textContent : btn.textContent).trim();
       } else {
-        labelText = th.textContent.trim();
+        const titleSpan = th.querySelector(".col-th-content > span, span[data-i18n]");
+        if (titleSpan) {
+          labelText = titleSpan.textContent.trim();
+        } else {
+          const clone = th.cloneNode(true);
+          clone.querySelectorAll(".btn-hide-col, button, svg").forEach(el => el.remove());
+          labelText = clone.textContent.trim();
+        }
       }
-      labelText = labelText.replace(/[▲▼]/g, "").trim();
+      labelText = labelText.replace(/[▲▼✕×]/g, "").replace(/\s+/g, " ").trim();
       table.style.setProperty(`--label-${idx + 1}`, JSON.stringify(labelText || `Col ${idx + 1}`));
     });
   });
@@ -962,7 +969,7 @@ function initSidebarResizer() {
 
   // Restore saved width from localStorage
   try {
-    const saved = localStorage.getItem("temutalenta_sidebar_width");
+    const saved = localStorage.getItem("nextkerja_sidebar_width") || localStorage.getItem("temutalenta_sidebar_width");
     if (saved) {
       const w = parseInt(saved, 10);
       if (!isNaN(w) && w >= minWidth && w <= getMaxWidth()) {
@@ -1007,7 +1014,7 @@ function initSidebarResizer() {
       document.body.style.userSelect = "";
       const currentWidth = Math.round(sidebar.getBoundingClientRect().width);
       try {
-        localStorage.setItem("temutalenta_sidebar_width", currentWidth);
+        localStorage.setItem("nextkerja_sidebar_width", currentWidth);
       } catch (e) {}
     }
   });
@@ -1016,6 +1023,7 @@ function initSidebarResizer() {
   handle.addEventListener("dblclick", () => {
     sidebar.style.width = "215px";
     try {
+      localStorage.removeItem("nextkerja_sidebar_width");
       localStorage.removeItem("temutalenta_sidebar_width");
     } catch (e) {}
     showToast(t("msgSidebarReset"));
