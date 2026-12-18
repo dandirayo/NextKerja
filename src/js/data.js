@@ -1417,50 +1417,7 @@ const PRESET_DEMO_SCHEDULED_INTERVIEWS = [
     notes: "Live system design challenge: multi-cloud disaster recovery."
   }
 ];
-const INITIAL_SCHEDULED_INTERVIEWS = [
-  {
-    id: "INT-1001",
-    candidateId: "CND-1001",
-    candidateName: "Andi Candera",
-    company: "alauda",
-    position: "Indonesia Pre sales",
-    round: "Technical Interview (Round 1)",
-    dateTime: "2026-11-23T10:00",
-    platform: "Google Meet",
-    interviewers: "Budi (VP Engineering), Rina (Lead Consultant)",
-    meetingLink: "https://meet.google.com/alauda-andi-tech",
-    notes: "Fokus pada arsitektur hybrid-cloud dan kemampuan presentasi Mandarin.",
-    status: "Scheduled"
-  },
-  {
-    id: "INT-1002",
-    candidateId: "CND-1002",
-    candidateName: "Dimas Rizaldi",
-    company: "PT FinTech Solusi Nusantara",
-    position: "Senior Backend Engineer",
-    round: "User & Culture Fit (Round 2)",
-    dateTime: "2026-11-25T14:00",
-    platform: "Zoom",
-    meetingLink: "https://zoom.us/j/9876543210",
-    interviewers: "Hendro (CTO), Maya (HR Lead)",
-    notes: "Diskusi microservices Golang dan scalability high-throughput.",
-    status: "Scheduled"
-  },
-  {
-    id: "INT-1003",
-    candidateId: "CND-1003",
-    candidateName: "Zulfikri Akif",
-    company: "Cyberindo Solusi",
-    position: "Solutions Architect",
-    round: "Final Director Interview",
-    dateTime: "2026-11-27T15:30",
-    platform: "Google Meet",
-    meetingLink: "https://meet.google.com/cyberindo-final-zulfikri",
-    interviewers: "Dewi (Managing Director)",
-    notes: "Final offering alignment dan ekspektasi paket kompensasi.",
-    status: "Scheduled"
-  }
-];
+const INITIAL_SCHEDULED_INTERVIEWS = [];
 
 const ALL_COLUMNS = [
   { id: "candidate", key: "colCandidate", locked: true },
@@ -1486,9 +1443,10 @@ const SIMPLE_COLUMNS = [
 ];
 
 function calculateAge(birthDateStr) {
-  if (!birthDateStr) return 26;
+  if (!birthDateStr) return null;
   const birth = new Date(birthDateStr);
-  const now = new Date("2026-11-16");
+  if (Number.isNaN(birth.getTime())) return null;
+  const now = new Date();
   let age = now.getFullYear() - birth.getFullYear();
   const m = now.getMonth() - birth.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
@@ -1529,13 +1487,26 @@ function getStoredCandidates() {
 }
 
 function saveCandidates(list) {
+  const persistSafeList = (list || []).map(c => {
+    if (!c.cvVersions || !c.cvVersions.length) return c;
+    return {
+      ...c,
+      cvVersions: c.cvVersions.map(v => {
+        // Binary files stored in IndexedDB under v.fileKey must not be duplicated into localStorage.
+        if (v.fileKey && v.fileDataUrl) {
+          const { fileDataUrl, ...rest } = v;
+          return rest;
+        }
+        return v;
+      })
+    };
+  });
+
   try {
-    localStorage.setItem(STORAGE_KEYS.CANDIDATES, JSON.stringify(list));
+    localStorage.setItem(STORAGE_KEYS.CANDIDATES, JSON.stringify(persistSafeList));
   } catch (e) {
     try {
-      // If localStorage quota is exceeded, prune large inlined data URLs from the localStorage JSON copy.
-      // The binary files remain safely stored in IndexedDB under ver.fileKey.
-      const sanitized = list.map(c => {
+      const sanitized = persistSafeList.map(c => {
         if (!c.cvVersions || !c.cvVersions.length) return c;
         return {
           ...c,
@@ -1713,7 +1684,7 @@ function getStoredInterviews() {
     const raw = localStorage.getItem(STORAGE_KEYS.INTERVIEWS);
     if (!raw) return JSON.parse(JSON.stringify(INITIAL_SCHEDULED_INTERVIEWS));
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    if (Array.isArray(parsed)) return parsed;
     return JSON.parse(JSON.stringify(INITIAL_SCHEDULED_INTERVIEWS));
   } catch (e) {
     return JSON.parse(JSON.stringify(INITIAL_SCHEDULED_INTERVIEWS));

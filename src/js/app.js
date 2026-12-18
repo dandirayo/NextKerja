@@ -65,6 +65,14 @@ function isSupportedCvFile(fileName) {
   return /\.(pdf|docx|doc|txt|md|rtf)$/i.test(String(fileName || "").trim());
 }
 
+function isSafePdfDataUrl(url) {
+  return /^data:application\/pdf(?:;[a-z0-9._+-]+=[^,;]+)*;base64,[A-Za-z0-9+/=\s]+$/i.test(String(url || "").trim());
+}
+
+function isSafeCvDataUrl(url) {
+  return /^data:(?:application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|text\/plain|text\/markdown|application\/rtf|text\/rtf|application\/octet-stream)(?:;[a-z0-9._+-]+=[^,;]+)*;base64,[A-Za-z0-9+/=\s]+$/i.test(String(url || "").trim());
+}
+
 /**
  * ====================================================================
  * FORM VALIDATION & INPUT SANITIZATION HELPERS
@@ -143,7 +151,7 @@ function isValidPersonName(name) {
 function isValidBirthDateRange(dateStr) {
   if (!isValidIsoDateString(dateStr)) return false;
   const age = calculateAge(dateStr);
-  return age >= 17 && age <= 75;
+  return age !== null && age >= 17 && age <= 75;
 }
 
 function resolveCanonicalCompanyName(rawName) {
@@ -263,18 +271,34 @@ function getPromptIconSvg(type) {
 }
 
 function closeDialogSmooth(dialog) {
-  if (!dialog || !dialog.open) return;
+  if (!dialog) return;
+  if (dialog._closeTimer) {
+    clearTimeout(dialog._closeTimer);
+    dialog._closeTimer = null;
+  }
+  if (!dialog.open) return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    dialog.removeAttribute("data-closing");
     dialog.close();
     return;
   }
   dialog.setAttribute("data-closing", "true");
-  setTimeout(() => {
+  dialog._closeTimer = setTimeout(() => {
+    dialog._closeTimer = null;
     dialog.removeAttribute("data-closing");
     if (dialog.open) {
       dialog.close();
     }
   }, 180);
+}
+
+function cancelPendingDialogClose(dialog) {
+  if (!dialog) return;
+  if (dialog._closeTimer) {
+    clearTimeout(dialog._closeTimer);
+    dialog._closeTimer = null;
+  }
+  dialog.removeAttribute("data-closing");
 }
 
 function showConfirmDialog({
@@ -289,6 +313,8 @@ function showConfirmDialog({
     if (!dialog) {
       return resolve(false);
     }
+    cancelPendingDialogClose(dialog);
+    const previousFocus = document.activeElement;
     const titleEl = document.getElementById("customPromptTitle");
     const msgEl = document.getElementById("customPromptMessage");
     const fieldsEl = document.getElementById("customPromptFields");
@@ -321,6 +347,9 @@ function showConfirmDialog({
       dialog.removeEventListener("close", onClose);
       if (btnCancel) btnCancel.onclick = null;
       if (btnConfirm) btnConfirm.onclick = null;
+      if (previousFocus && typeof previousFocus.focus === "function") {
+        setTimeout(() => previousFocus.focus(), 190);
+      }
     };
 
     const onClose = () => {
@@ -360,6 +389,9 @@ function showConfirmDialog({
       dialog.close();
       dialog.showModal();
     }
+    setTimeout(() => {
+      (type === "danger" ? btnCancel : btnConfirm)?.focus();
+    }, 30);
   });
 }
 
@@ -374,6 +406,8 @@ function showAlertDialog({
     if (!dialog) {
       return resolve();
     }
+    cancelPendingDialogClose(dialog);
+    const previousFocus = document.activeElement;
     const titleEl = document.getElementById("customPromptTitle");
     const msgEl = document.getElementById("customPromptMessage");
     const fieldsEl = document.getElementById("customPromptFields");
@@ -394,6 +428,7 @@ function showAlertDialog({
 
     if (btnCancel) {
       btnCancel.style.display = "none";
+      btnCancel.onclick = null;
     }
     if (btnConfirm) {
       btnConfirm.textContent = okText;
@@ -403,7 +438,11 @@ function showAlertDialog({
     let settled = false;
     const cleanup = () => {
       dialog.removeEventListener("close", onClose);
+      if (btnCancel) btnCancel.onclick = null;
       if (btnConfirm) btnConfirm.onclick = null;
+      if (previousFocus && typeof previousFocus.focus === "function") {
+        setTimeout(() => previousFocus.focus(), 190);
+      }
     };
 
     const onClose = () => {
@@ -432,6 +471,7 @@ function showAlertDialog({
       dialog.close();
       dialog.showModal();
     }
+    setTimeout(() => btnConfirm?.focus(), 30);
   });
 }
 
@@ -448,6 +488,8 @@ function showInputDialog({
     if (!dialog) {
       return resolve(null);
     }
+    cancelPendingDialogClose(dialog);
+    const previousFocus = document.activeElement;
     const titleEl = document.getElementById("customPromptTitle");
     const msgEl = document.getElementById("customPromptMessage");
     const fieldsEl = document.getElementById("customPromptFields");
@@ -465,7 +507,8 @@ function showInputDialog({
     if (fieldsEl) {
       fieldsEl.style.display = "flex";
       fieldsEl.innerHTML = fields.map((fld, idx) => {
-        const inputId = `customPromptField_${idx}_${fld.name}`;
+        const safeName = String(fld.name || `field_${idx}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+        const inputId = `customPromptField_${idx}_${safeName}`;
         const labelHtml = fld.label ? `<label for="${inputId}" class="custom-prompt-field-label">${escapeHtml(fld.label)}</label>` : "";
         let controlHtml = "";
         if (fld.type === "select") {
@@ -483,7 +526,7 @@ function showInputDialog({
           controlHtml = `<input type="${escapeHtml(inputType)}" id="${inputId}" data-field-name="${escapeHtml(fld.name)}" class="ctrl-input custom-prompt-input" value="${escapeHtml(fld.value || "")}" placeholder="${escapeHtml(fld.placeholder || "")}">`;
         }
         return `<div class="custom-prompt-field-item">${labelHtml}${controlHtml}</div>`;
-      }).join("") + `<div id="customPromptFieldError" class="custom-prompt-field-error" style="display:none;"></div>`;
+      }).join("") + `<div id="customPromptFieldError" class="custom-prompt-field-error" role="alert" aria-live="assertive" style="display:none;"></div>`;
     }
 
     if (btnCancel) {
@@ -504,6 +547,9 @@ function showInputDialog({
         fieldsEl.innerHTML = "";
         fieldsEl.style.display = "none";
       }
+      if (previousFocus && typeof previousFocus.focus === "function") {
+        setTimeout(() => previousFocus.focus(), 190);
+      }
     };
 
     const onClose = () => {
@@ -518,8 +564,9 @@ function showInputDialog({
       if (settled) return;
       const values = {};
       const errEl = document.getElementById("customPromptFieldError");
+      const allFieldEls = Array.from(fieldsEl?.querySelectorAll("[data-field-name]") || []);
       for (const fld of fields) {
-        const el = fieldsEl?.querySelector(`[data-field-name="${fld.name}"]`);
+        const el = allFieldEls.find(node => node.getAttribute("data-field-name") === String(fld.name));
         const rawVal = el ? el.value : "";
         const val = typeof rawVal === "string" ? rawVal.trim() : "";
         if (fld.required && !val) {
@@ -1028,6 +1075,24 @@ function initSidebarResizer() {
     } catch (e) {}
     showToast(t("msgSidebarReset"));
   });
+
+  // Keyboard resize support for separator accessibility
+  handle.setAttribute("tabindex", "0");
+  handle.setAttribute("role", "separator");
+  handle.setAttribute("aria-orientation", "vertical");
+  handle.setAttribute("aria-label", "Resize sidebar");
+  handle.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home") return;
+    e.preventDefault();
+    const maxWidth = getMaxWidth();
+    let cur = Math.round(sidebar.getBoundingClientRect().width);
+    if (e.key === "Home") cur = 215;
+    else cur += (e.key === "ArrowRight" ? 16 : -16);
+    cur = Math.min(maxWidth, Math.max(minWidth, cur));
+    sidebar.style.width = `${cur}px`;
+    try { localStorage.setItem("nextkerja_sidebar_width", cur); } catch (err) {}
+    if (e.key === "Home") showToast(t("msgSidebarReset"));
+  });
 }
 
 function bindGlobalEvents() {
@@ -1516,7 +1581,9 @@ window.switchClientSubtab = switchClientSubtab;
 
 function syncStageTabsUI() {
   document.querySelectorAll(".stage-tab").forEach(tab => {
-    tab.classList.toggle("active", tab.getAttribute("data-stage") === currentStageFilter);
+    const isActive = tab.getAttribute("data-stage") === currentStageFilter;
+    tab.classList.toggle("active", isActive);
+    tab.setAttribute("aria-selected", isActive ? "true" : "false");
   });
 }
 
@@ -1685,23 +1752,30 @@ function getFilteredCandidates() {
     const candidateStageTab = getStageTabForCode(badgeCode);
     const calculatedAge = calculateAge(c.birthDate);
 
-    const matchName = !nameQ || c.name.toLowerCase().includes(nameQ);
+    const matchName = !nameQ || String(c.name || "").toLowerCase().includes(nameQ);
     const matchKw =
       !kwQ ||
       (c.recommendedPosition || "").toLowerCase().includes(kwQ) ||
       (c.recommendedCompany || "").toLowerCase().includes(kwQ) ||
       (c.language || "").toLowerCase().includes(kwQ) ||
       (c.education || "").toLowerCase().includes(kwQ) ||
-      (c.skills && c.skills.some(s => s.toLowerCase().includes(kwQ))) ||
-      (c.tags && c.tags.some(tg => tg.toLowerCase().includes(kwQ))) ||
+      (c.skills && c.skills.some(s => String(s || "").toLowerCase().includes(kwQ))) ||
+      (c.tags && c.tags.some(tg => String(tg || "").toLowerCase().includes(kwQ))) ||
       (c.summary && c.summary.toLowerCase().includes(kwQ));
 
     const matchStage = currentStageFilter === "all" || candidateStageTab === currentStageFilter;
     const matchNat = !natQ || (c.nationality || "").toLowerCase().includes(natQ);
     const matchGender = genderQ === "all" || c.gender === genderQ;
-    const matchAge = calculatedAge >= (isNaN(minAge) ? 0 : minAge) && calculatedAge <= (isNaN(maxAge) ? 999 : maxAge);
+    const hasAgeBounds = !isNaN(minAge) || !isNaN(maxAge);
+    const matchAge = calculatedAge === null
+      ? !hasAgeBounds
+      : (calculatedAge >= (isNaN(minAge) ? 0 : minAge) && calculatedAge <= (isNaN(maxAge) ? 999 : maxAge));
     const matchEdu = eduQ === "all" || c.education === eduQ;
-    const matchService = c.yearsOfService >= (isNaN(minService) ? 0 : minService) && c.yearsOfService <= (isNaN(maxService) ? 999 : maxService);
+    const hasServiceBounds = !isNaN(minService) || !isNaN(maxService);
+    const svcVal = Number(c.yearsOfService);
+    const matchService = Number.isNaN(svcVal)
+      ? !hasServiceBounds
+      : (svcVal >= (isNaN(minService) ? 0 : minService) && svcVal <= (isNaN(maxService) ? 999 : maxService));
     const matchPos =
       !posQ ||
       (c.recommendedPosition || "").toLowerCase().includes(posQ) ||
@@ -1719,7 +1793,7 @@ function getFilteredCandidates() {
     // Client Portal: Only show candidates recommended to clientCompany
     let matchClient = true;
     if (activeUser.role === "client" && activeUser.clientCompany) {
-      matchClient = (c.recommendations || []).some(r => r.company.toLowerCase() === activeUser.clientCompany.toLowerCase()) ||
+      matchClient = (c.recommendations || []).some(r => String(r.company || "").toLowerCase() === activeUser.clientCompany.toLowerCase()) ||
                     (c.recommendedCompany || "").toLowerCase() === activeUser.clientCompany.toLowerCase();
     }
 
@@ -1967,9 +2041,9 @@ function renderResumeTable() {
 
 function getRawSortValue(candidate, colId) {
   if (colId === "status") return computeCandidateBadge(candidate);
-  if (colId === "age") return calculateAge(candidate.birthDate);
-  if (colId === "yearsOfService") return candidate.yearsOfService;
-  if (colId === "entryTime") return candidate.entryTime;
+  if (colId === "age") return calculateAge(candidate.birthDate) ?? -1;
+  if (colId === "yearsOfService") return candidate.yearsOfService ?? -1;
+  if (colId === "entryTime") return candidate.entryTime || "";
   return candidate[colId] || "";
 }
 
@@ -1977,6 +2051,7 @@ function buildCandidateRowHtml(c, activeCols) {
   const badgeCode = computeCandidateBadge(c);
   const statusMeta = STATUS_CODES[badgeCode] || { isFailed: false };
   const calculatedAge = calculateAge(c.birthDate);
+  const ageDisplay = calculatedAge === null ? "-" : calculatedAge;
   const badgeStyle = statusMeta.isFailed
     ? "background-color: var(--danger-dot); color: #ffffff;"
     : "background-color: var(--brand-primary); color: #161922; font-weight: 800;";
@@ -2007,7 +2082,7 @@ function buildCandidateRowHtml(c, activeCols) {
       case "gender":
         return `<td>${escapeHtml(c.gender || "")}</td>`;
       case "age":
-        return `<td data-value="${calculatedAge}">${calculatedAge}</td>`;
+        return `<td data-value="${escapeHtml(ageDisplay)}">${escapeHtml(ageDisplay)}</td>`;
       case "education":
         return `<td class="cell-wrap">${escapeHtml(formatEducationLabel(c.education, c.educationStatus))}</td>`;
       case "language":
@@ -2130,7 +2205,7 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
   } catch (e) {}
 
   const currentBadge = computeCandidateBadge(c);
-  const calculatedAge = calculateAge(c.birthDate);
+  const calculatedAge = calculateAge(c.birthDate) ?? "-";
   const safeCvIdx = Math.min(Math.max(0, selectedCvIdx), c.cvVersions.length - 1);
   const activeCvObj = c.cvVersions[safeCvIdx];
   const cvPreviewContent = activeCvObj.content || generateResumeText(c);
@@ -2387,7 +2462,7 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
           </button>
           <input type="file" id="cvVersionFileInput" accept=".pdf,.doc,.docx,.txt,.rtf" style="display: none;">
           ` : ""}
-          <button type="button" class="btn-solid" onclick="downloadCandidateResume('${c.id}', ${safeCvIdx})" style="height: 30px; padding: 0 12px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px;">
+          <button type="button" class="btn-solid" data-cv-action="download" data-cid="${escapeHtml(c.id)}" data-cv-idx="${safeCvIdx}" style="height: 30px; padding: 0 12px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             ${activeCvObj.fileName ? `Unduh ${escapeHtml(activeCvObj.fileName)}` : (t("btnDownloadThisVersion") || "Unduh Versi Ini")}
           </button>
@@ -2407,12 +2482,12 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
           </div>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             ${(activeCvObj.fileType === 'application/pdf' || activeCvObj.fileName.toLowerCase().endsWith('.pdf')) ? `
-              <button type="button" class="btn-outlined" onclick="previewCandidateCvFile('${c.id}', ${safeCvIdx})" style="height: 28px; padding: 0 10px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px;">
+              <button type="button" class="btn-outlined" data-cv-action="preview" data-cid="${escapeHtml(c.id)}" data-cv-idx="${safeCvIdx}" style="height: 28px; padding: 0 10px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 ${t("btnPreviewCvFile") || "Pratinjau File"}
               </button>
             ` : ''}
-            <button type="button" class="btn-solid" onclick="downloadCandidateResume('${c.id}', ${safeCvIdx})" style="height: 28px; padding: 0 12px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px;">
+            <button type="button" class="btn-solid" data-cv-action="download" data-cid="${escapeHtml(c.id)}" data-cv-idx="${safeCvIdx}" style="height: 28px; padding: 0 12px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px;">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               ${t("btnDownloadOriginalFile") || "Unduh File Asli"}
             </button>
@@ -2421,7 +2496,7 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
 
         ${(activeCvObj.fileType === 'application/pdf' || activeCvObj.fileName.toLowerCase().endsWith('.pdf')) ? `
           <div style="width: 100%; height: 580px; border: 1px solid var(--border-base); border-radius: 8px; overflow: hidden; background: #fff; margin-top: 4px;">
-            <iframe id="cvPdfViewerFrame" src="${activeCvObj.fileDataUrl || ''}" style="width: 100%; height: 100%; border: none;" title="${escapeHtml(activeCvObj.fileName)}"></iframe>
+            <iframe id="cvPdfViewerFrame" ${isSafePdfDataUrl(activeCvObj.fileDataUrl) ? `src="${escapeHtml(activeCvObj.fileDataUrl)}"` : ""} referrerpolicy="no-referrer" style="width: 100%; height: 100%; border: none;" title="${escapeHtml(activeCvObj.fileName)}"></iframe>
           </div>
         ` : `
           <div style="padding: 28px 20px; text-align: center; background: var(--bg-hover, rgba(0,0,0,0.02)); border: 1px solid var(--border-base); border-radius: 8px; margin-top: 4px;">
@@ -2431,7 +2506,7 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
               Dokumen asli tersimpan dengan format asli (${escapeHtml(activeCvObj.fileName.split('.').pop().toUpperCase())}). Anda dapat mengunduh dan membukanya langsung di aplikasi dokumen.
             </p>
             <div style="margin-top: 14px;">
-              <button type="button" class="btn-solid" onclick="downloadCandidateResume('${c.id}', ${safeCvIdx})" style="height: 32px; padding: 0 16px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
+              <button type="button" class="btn-solid" data-cv-action="download" data-cid="${escapeHtml(c.id)}" data-cv-idx="${safeCvIdx}" style="height: 32px; padding: 0 16px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Unduh ${escapeHtml(activeCvObj.fileName)}
               </button>
@@ -2529,12 +2604,26 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
 
   // If active version has PDF but fileDataUrl is missing from memory, load from IndexedDB
   const pdfFrame = body.querySelector("#cvPdfViewerFrame");
-  if (pdfFrame && !pdfFrame.src && activeCvObj.fileKey && typeof CvFileDB !== "undefined") {
+  if (pdfFrame && !pdfFrame.getAttribute("src") && activeCvObj?.fileKey && typeof CvFileDB !== "undefined") {
     CvFileDB.getFile(activeCvObj.fileKey).then(url => {
-      if (url) {
+      if (url && isSafePdfDataUrl(url)) {
         activeCvObj.fileDataUrl = url;
         pdfFrame.src = url;
       }
+    });
+  }
+
+  if (body.dataset.cvActionBound !== "1") {
+    body.dataset.cvActionBound = "1";
+    body.addEventListener("click", ev => {
+      const btn = ev.target.closest("[data-cv-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-cv-action");
+      const cid = btn.getAttribute("data-cid");
+      const idx = parseInt(btn.getAttribute("data-cv-idx"), 10) || 0;
+      if (!cid) return;
+      if (action === "preview") previewCandidateCvFile(cid, idx);
+      else if (action === "download") downloadCandidateResume(cid, idx);
     });
   }
 
@@ -2714,7 +2803,7 @@ function generateResumeText(c) {
     `Candidate ID         : ${c.id}`,
     `Full Name            : ${c.name}`,
     `Nationality          : ${c.nationality || "-"}`,
-    `Gender / Age         : ${c.gender} / ${calculateAge(c.birthDate)} (b. ${c.birthDate || "-"})`,
+    `Gender / Age         : ${c.gender} / ${calculateAge(c.birthDate) ?? "-"} (b. ${c.birthDate || "-"})`,
     `Domicile             : ${c.domicile || "Indonesia"}`,
     `Education            : ${c.education || "-"}`,
     `Languages            : ${c.language || "-"}`,
@@ -2767,13 +2856,17 @@ function dataUrlToBlob(dataUrl) {
   const parts = dataUrl.split(",");
   if (parts.length < 2) return null;
   const mime = parts[0].match(/:(.*?);/)?.[1] || "application/octet-stream";
-  const bstr = atob(parts[1]);
-  let n = bstr.length;
-  const u8arr = new Uint8Array(n);
-  while (n--) {
-    u8arr[n] = bstr.charCodeAt(n);
+  try {
+    const bstr = atob(parts[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) {
+      u8arr[n] = bstr.charCodeAt(n);
+    }
+    return new Blob([u8arr], { type: mime });
+  } catch (e) {
+    return null;
   }
-  return new Blob([u8arr], { type: mime });
 }
 
 /**
@@ -2799,8 +2892,13 @@ const CvFileDB = {
           }
         };
         req.onsuccess = () => resolve(req.result);
+        req.onblocked = () => {
+          console.warn("IndexedDB open blocked by another connection");
+          resolve(null);
+        };
         req.onerror = (err) => {
           console.warn("IndexedDB open error:", err);
+          this._dbPromise = null;
           resolve(null);
         };
       } catch (err) {
@@ -2824,6 +2922,7 @@ const CvFileDB = {
           store.put(dataUrl, key);
           tx.oncomplete = () => resolve(true);
           tx.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
         } catch (e) {
           resolve(false);
         }
@@ -2845,6 +2944,7 @@ const CvFileDB = {
           const req = store.get(key);
           req.onsuccess = () => resolve(req.result || null);
           req.onerror = () => resolve(null);
+          tx.onabort = () => resolve(null);
         } catch (e) {
           resolve(null);
         }
@@ -2865,6 +2965,7 @@ const CvFileDB = {
           tx.objectStore(this.storeName).delete(key);
           tx.oncomplete = () => resolve(true);
           tx.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
         } catch (e) {
           resolve(false);
         }
@@ -2903,17 +3004,19 @@ async function previewCandidateCvFile(candidateId, cvVersionIdx = 0) {
     } catch (e) {}
   }
 
-  if (dataUrl) {
+  if (dataUrl && isSafeCvDataUrl(dataUrl)) {
     try {
       const blob = dataUrlToBlob(dataUrl);
       if (blob) {
         const url = URL.createObjectURL(blob);
-        window.open(url, "_blank");
+        window.open(url, "_blank", "noopener,noreferrer");
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         return;
       }
     } catch (e) {}
-    window.open(dataUrl, "_blank");
+    window.open(dataUrl, "_blank", "noopener,noreferrer");
+  } else if (dataUrl) {
+    showToast("Blocked unsupported or unsafe CV preview format.", "warning");
   } else {
     showToast(t("lblNoOriginalFile") || "No original binary file attached to this version.");
   }
@@ -2992,7 +3095,29 @@ async function downloadCandidateResume(candidateId, cvVersionIdx = 0) {
 /**
  * 8. RECOMMENDED REPEAT (6 Rules)
  */
+function subtractMonthsSafe(baseDate, months) {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  const origDay = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - months);
+  const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(origDay, maxDay));
+  return d;
+}
+
+function parseLocalDateOnly(timestampStr) {
+  const datePart = String(timestampStr || "").split(" ")[0].trim();
+  const m = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
 function evaluateRecRepeatRules(candidate, targetCompany, targetPosition, currentConsultant = activeUser.name) {
+  if (!candidate) {
+    return { blocked: true, message: "Invalid candidate record.", requiresReason: false, requiresManager: false };
+  }
+  const compNorm = String(targetCompany || "").toLowerCase().trim();
+  const posNorm = String(targetPosition || "").toLowerCase().trim();
   const currentBadge = computeCandidateBadge(candidate);
 
   // Condition 1: Blacklist 91
@@ -3012,14 +3137,14 @@ function evaluateRecRepeatRules(candidate, targetCompany, targetPosition, curren
 
   const recs = candidate.recommendations || [];
   const windowMonths = parseInt(systemSettings?.duplicateWindowMonths, 10) || 6;
-  const cutoffDate = new Date();
-  cutoffDate.setMonth(cutoffDate.getMonth() - windowMonths);
+  const cutoffDate = subtractMonthsSafe(new Date(), windowMonths);
 
   // Condition 2: Same company + same position, previous recommendation still active
-  const activeSame = recs.find(r => 
+  const activeSame = recs.find(r =>
     r.isActive !== false &&
-    r.company.toLowerCase().trim() === targetCompany.toLowerCase().trim() &&
-    r.position.toLowerCase().trim() === targetPosition.toLowerCase().trim()
+    !STATUS_CODES[r.statusCode]?.isFailed &&
+    String(r.company || "").toLowerCase().trim() === compNorm &&
+    String(r.position || "").toLowerCase().trim() === posNorm
   );
   if (activeSame) {
     return {
@@ -3032,10 +3157,10 @@ function evaluateRecRepeatRules(candidate, targetCompany, targetPosition, curren
 
   // Condition 3: Same company, by another consultant, within configured window
   const diffConsultantWithin6Mo = recs.find(r => {
-    const rDate = new Date(r.timestamp.split(" ")[0]);
-    const isWithin = rDate >= cutoffDate;
-    const isSameComp = r.company.toLowerCase().trim() === targetCompany.toLowerCase().trim();
-    const isDiffCons = (r.consultantName || "").toLowerCase() !== currentConsultant.toLowerCase();
+    const rDate = parseLocalDateOnly(r.timestamp);
+    const isWithin = rDate !== null && rDate >= cutoffDate;
+    const isSameComp = String(r.company || "").toLowerCase().trim() === compNorm;
+    const isDiffCons = r.consultantName ? !isConsultantMatch(r.consultantName, currentConsultant, r.consultantId, activeUser?.id) : false;
     return isSameComp && isWithin && isDiffCons;
   });
   if (diffConsultantWithin6Mo) {
@@ -3049,8 +3174,8 @@ function evaluateRecRepeatRules(candidate, targetCompany, targetPosition, curren
 
   // Condition 4: Same company within configured window
   const sameCompWithin6Mo = recs.find(r => {
-    const rDate = new Date(r.timestamp.split(" ")[0]);
-    return rDate >= cutoffDate && r.company.toLowerCase().trim() === targetCompany.toLowerCase().trim();
+    const rDate = parseLocalDateOnly(r.timestamp);
+    return rDate !== null && rDate >= cutoffDate && String(r.company || "").toLowerCase().trim() === compNorm;
   });
   if (sameCompWithin6Mo) {
     return {
@@ -3084,6 +3209,7 @@ function openRecRepeatModal(candidateId) {
 
   const compInput = document.getElementById("recRepeatCompany");
   const posInput = document.getElementById("recRepeatPosition");
+  const mgrCheck = document.getElementById("recRepeatManagerCheck");
 
   if (compInput && compInput.tagName === "SELECT") {
     populateCompanyAndPositionSelects(compInput.id, posInput?.id);
@@ -3094,10 +3220,14 @@ function openRecRepeatModal(candidateId) {
   document.getElementById("recRepeatCandidateName").value = c.name;
   const consInput = document.getElementById("recRepeatConsultant");
   if (consInput) consInput.value = activeUser.name;
-  if (posInput && !posInput.value) posInput.value = c.recommendedPosition || "";
-  if (compInput && !compInput.value) compInput.value = c.recommendedCompany || "";
+  if (posInput) posInput.value = c.recommendedPosition || "";
+  if (compInput) compInput.value = c.recommendedCompany || "";
   document.getElementById("recRepeatReason").value = "";
   document.getElementById("recRepeatNotes").value = "";
+  if (mgrCheck) {
+    mgrCheck.checked = false;
+    mgrCheck.required = false;
+  }
 
   const warnBanner = document.getElementById("recRepeatWarningBanner");
   const reasonBox = document.getElementById("recRepeatReasonGroup");
@@ -3112,7 +3242,13 @@ function openRecRepeatModal(candidateId) {
   const verifyRulesLive = () => {
     const comp = document.getElementById("recRepeatCompany")?.value.trim();
     const pos = document.getElementById("recRepeatPosition")?.value.trim();
-    if (!comp) return;
+    if (!comp) {
+      if (warnBanner) { warnBanner.style.display = "none"; warnBanner.textContent = ""; }
+      if (reasonBox) reasonBox.style.display = "none";
+      if (mgrBox) mgrBox.style.display = "none";
+      if (submitBtn) submitBtn.disabled = false;
+      return;
+    }
 
     const evalResult = evaluateRecRepeatRules(c, comp, pos, activeUser.name);
     if (evalResult.blocked) {
@@ -3377,9 +3513,10 @@ async function handleAddCandidateSubmit(e) {
     : (position ? [position] : []);
 
   const candidateId = generateUniqueCandidateId();
-  const fileKey = uploadedCv?.fileDataUrl ? `cv_${candidateId}_v1_${Date.now()}` : null;
+  let fileKey = uploadedCv?.fileDataUrl ? `cv_${candidateId}_v1_${Date.now()}` : null;
   if (fileKey && uploadedCv.fileDataUrl && typeof CvFileDB !== "undefined") {
-    CvFileDB.saveFile(fileKey, uploadedCv.fileDataUrl);
+    const savedToDb = await CvFileDB.saveFile(fileKey, uploadedCv.fileDataUrl);
+    if (!savedToDb) fileKey = null;
   }
 
   const newRecord = {
@@ -3438,6 +3575,14 @@ async function handleAddCandidateSubmit(e) {
 /**
  * 10. BULK CSV IMPORT & EXPORT (RL-22, RL-23)
  */
+function escapeCsvCell(val) {
+  let str = String(val ?? "");
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = "'" + str;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
 function exportFilteredCandidatesToCsv() {
   if (activeUser.role !== "manager" && activeUser.role !== "superadmin") {
     showAlertDialog({
@@ -3460,24 +3605,24 @@ function exportFilteredCandidatesToCsv() {
 
   const headers = ["ID", "Candidate Name", "Nationality", "Status Code", "Gender", "Birth Date", "Age", "Education", "Language", "Years of Service", "Recommended Position", "Recommended Company", "Entry Time", "Email", "Phone"];
   const rows = filtered.map(c => [
-    `"${c.id}"`,
-    `"${c.name}"`,
-    `"${c.nationality || ""}"`,
-    `"${computeCandidateBadge(c)}"`,
-    `"${c.gender || ""}"`,
-    `"${c.birthDate || ""}"`,
-    `"${calculateAge(c.birthDate)}"`,
-    `"${c.education || ""}"`,
-    `"${(c.language || "").replace(/"/g, '""')}"`,
-    `"${c.yearsOfService || 0}"`,
-    `"${(c.recommendedPosition || "").replace(/"/g, '""')}"`,
-    `"${(c.recommendedCompany || "").replace(/"/g, '""')}"`,
-    `"${c.entryTime || ""}"`,
-    `"${c.email || ""}"`,
-    `"${c.phone || ""}"`
+    escapeCsvCell(c.id),
+    escapeCsvCell(c.name),
+    escapeCsvCell(c.nationality || ""),
+    escapeCsvCell(computeCandidateBadge(c)),
+    escapeCsvCell(c.gender || ""),
+    escapeCsvCell(c.birthDate || ""),
+    escapeCsvCell(calculateAge(c.birthDate) ?? ""),
+    escapeCsvCell(c.education || ""),
+    escapeCsvCell(c.language || ""),
+    escapeCsvCell(c.yearsOfService ?? 0),
+    escapeCsvCell(c.recommendedPosition || ""),
+    escapeCsvCell(c.recommendedCompany || ""),
+    escapeCsvCell(c.entryTime || ""),
+    escapeCsvCell(c.email || ""),
+    escapeCsvCell(c.phone || "")
   ]);
 
-  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+  const csvContent = "\uFEFF" + [headers.map(escapeCsvCell).join(","), ...rows.map(r => r.join(","))].join("\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -3563,8 +3708,35 @@ function parseCsvLine(line) {
   return result;
 }
 
+function splitCsvRecords(csvText) {
+  const clean = String(csvText || "").replace(/^\uFEFF/, "");
+  const records = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (ch === '"') {
+      if (inQuotes && clean[i + 1] === '"') {
+        cur += '""';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+        cur += ch;
+      }
+    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+      if (ch === "\r" && clean[i + 1] === "\n") i++;
+      if (cur.trim().length > 0) records.push(cur);
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim().length > 0) records.push(cur);
+  return records;
+}
+
 function processCsvData(csvText) {
-  const lines = String(csvText || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim().length > 0);
+  const lines = splitCsvRecords(csvText);
   if (lines.length <= 1) {
     showAlertDialog({
       title: t("alertNotification"),
@@ -3578,7 +3750,7 @@ function processCsvData(csvText) {
   const failedRows = [];
   const nowStr = formatTimestamp(new Date());
 
-  // RFC-4180 compliant CSV line parser (supports quoted commas like "Indonesian, English")
+  // RFC-4180 compliant CSV line parser (supports quoted commas & multi-line fields)
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
     const cols = parseCsvLine(line);
@@ -3588,11 +3760,13 @@ function processCsvData(csvText) {
     const birthDate = cols[3] || "1998-01-01";
     const education = cols[4] || "undergraduate";
     const language = cols[5] || "Indonesian, English";
-    const yearsOfService = parseFloat(cols[6]) || 3;
+    const parsedYears = parseFloat(cols[6]);
+    const yearsOfService = Number.isFinite(parsedYears) && parsedYears >= 0 ? parsedYears : 0;
     const position = cols[7] || "";
     const company = cols[8] || "";
     const email = cols[9] || "";
-    const phone = cols[10] || "";
+    const rawPhone = String(cols[10] || "").replace(/^'(\+)/, "$1");
+    const phone = sanitizePhoneInput(rawPhone);
     const summary = cols[11] || "";
 
     if (!name) {
@@ -3627,7 +3801,7 @@ function processCsvData(csvText) {
       summary,
       isUnviewed: true,
       recommendations: company && position ? [{
-        id: `REC-${Date.now().toString().slice(-4)}`,
+        id: `REC-${Date.now()}-${i}`,
         company,
         position,
         statusCode: 10,
@@ -3644,6 +3818,10 @@ function processCsvData(csvText) {
 
   saveCandidates(candidates);
   addAuditLog("IMPORT_CSV", "Resume Lib", `Imported ${importedCount} candidates. Failed rows: ${failedRows.length}`);
+  const fileEl = document.getElementById("csvFileInput");
+  const pasteEl = document.getElementById("csvPasteInput");
+  if (fileEl) fileEl.value = "";
+  if (pasteEl) pasteEl.value = "";
   document.getElementById("importCsvModal")?.close();
   renderAllViews();
 
@@ -3671,7 +3849,7 @@ function renderNotifications() {
   badgeEl.style.display = unreadCount > 0 ? "flex" : "none";
 
   notifList.innerHTML = notifications.map(n => `
-    <div class="notif-item ${n.read ? '' : 'unread'}" data-notif-id="${n.id}">
+    <div class="notif-item ${n.read ? '' : 'unread'}" data-notif-id="${escapeHtml(n.id)}" role="button" tabindex="0">
       <div class="notif-item-title">${escapeHtml(n.title)}</div>
       <div class="notif-item-desc">${escapeHtml(n.message)}</div>
       <div class="notif-item-time">${escapeHtml(n.time || n.timestamp || "")}</div>
@@ -3679,7 +3857,7 @@ function renderNotifications() {
   `).join("");
 
   notifList.querySelectorAll(".notif-item").forEach(item => {
-    item.addEventListener("click", () => {
+    const activateNotif = () => {
       const nid = item.getAttribute("data-notif-id");
       const targetNotif = notifications.find(n => n.id === nid);
       if (targetNotif) {
@@ -3690,6 +3868,13 @@ function renderNotifications() {
         if (targetNotif.candidateId) {
           openCandidateProfileModal(targetNotif.candidateId);
         }
+      }
+    };
+    item.addEventListener("click", activateNotif);
+    item.addEventListener("keydown", ev => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        activateNotif();
       }
     });
   });
@@ -3828,7 +4013,7 @@ function renderConsultantBusinessHub() {
     } else {
       recTbody.innerHTML = filteredRecs.map(item => `
         <tr>
-          <th scope="row"><button type="button" class="candidate-link" onclick="openCandidateProfileModal('${item.candidate.id}')">${escapeHtml(item.candidate.name)}</button></th>
+          <th scope="row"><button type="button" class="candidate-link" data-profile-cid="${escapeHtml(item.candidate.id)}">${escapeHtml(item.candidate.name)}</button></th>
           <td>${escapeHtml(item.rec.position)}</td>
           <td><strong>${escapeHtml(item.rec.company)}</strong></td>
           <td>
@@ -3845,6 +4030,15 @@ function renderConsultantBusinessHub() {
           </td>
         </tr>
       `).join("");
+    }
+    if (recTbody.dataset.profileBound !== "1") {
+      recTbody.dataset.profileBound = "1";
+      recTbody.addEventListener("click", ev => {
+        const btn = ev.target.closest("[data-profile-cid]");
+        if (!btn) return;
+        const cid = btn.getAttribute("data-profile-cid");
+        if (cid) openCandidateProfileModal(cid);
+      });
     }
   }
 
@@ -3968,7 +4162,6 @@ function renderClientCompaniesView() {
   }
 
   clientTbody.innerHTML = rows.map(info => {
-    const encodedName = encodeURIComponent(info.name);
     const rolesPreview = [...info.roles];
     const rolesText = rolesPreview.length > 0
       ? rolesPreview.slice(0, 4).map(r => escapeHtml(r)).join(" • ") + (rolesPreview.length > 4 ? ` (+${rolesPreview.length - 4})` : "")
@@ -3985,13 +4178,24 @@ function renderClientCompaniesView() {
         <td>${escapeHtml(info.latest || "-")}</td>
         <td>
           <div class="client-row-actions">
-            <button type="button" class="btn-outlined" style="height: 26px; font-size: 11px; padding: 0 9px;" onclick="jumpToClientJobs(decodeURIComponent('${encodedName}'))">${t("btnViewClientJobs")}</button>
-            <button type="button" class="btn-outlined" style="height: 26px; font-size: 11px; padding: 0 9px;" onclick="jumpToClientCandidates(decodeURIComponent('${encodedName}'))">${t("btnViewClientCandidates")}</button>
+            <button type="button" class="btn-outlined" style="height: 26px; font-size: 11px; padding: 0 9px;" data-client-action="jobs" data-company="${escapeHtml(info.name)}">${t("btnViewClientJobs")}</button>
+            <button type="button" class="btn-outlined" style="height: 26px; font-size: 11px; padding: 0 9px;" data-client-action="candidates" data-company="${escapeHtml(info.name)}">${t("btnViewClientCandidates")}</button>
           </div>
         </td>
       </tr>
     `;
   }).join("");
+  if (clientTbody.dataset.clientBound !== "1") {
+    clientTbody.dataset.clientBound = "1";
+    clientTbody.addEventListener("click", ev => {
+      const btn = ev.target.closest("[data-client-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-client-action");
+      const comp = btn.getAttribute("data-company") || "";
+      if (action === "jobs") jumpToClientJobs(comp);
+      else if (action === "candidates") jumpToClientCandidates(comp);
+    });
+  }
   syncTableResponsiveLabels();
 }
 
@@ -4296,7 +4500,7 @@ function exportAnalyticsCsv() {
     ["Failed / Resigned (x9, 90)", s.countFailed, `${Math.round((s.countFailed/total)*100)}%`]
   ];
 
-  const csvContent = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+  const csvContent = "\uFEFF" + rows.map(r => r.map(escapeCsvCell).join(",")).join("\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -4530,9 +4734,9 @@ async function deleteUser(userId) {
 function clientApproveInterview(candidateId) {
   const c = candidates.find(item => item.id === candidateId);
   if (!c) return;
-  const targetComp = activeUser.clientCompany || "alauda";
-  const rec = (c.recommendations || []).find(r => r.company.toLowerCase() === targetComp.toLowerCase()) ||
-              c.recommendations?.[0];
+  const targetComp = activeUser.clientCompany;
+  if (!targetComp) return;
+  const rec = (c.recommendations || []).find(r => String(r.company || "").toLowerCase() === targetComp.toLowerCase());
   if (rec) {
     rec.statusCode = 12; // Original resume pass
     rec.notes = `Approved for interview by Client HR ${activeUser.name} (${targetComp}).`;
@@ -4574,9 +4778,9 @@ async function clientRejectResume(candidateId) {
   if (!result || !result.reason) return;
   const reason = result.reason;
 
-  const targetComp = activeUser.clientCompany || "alauda";
-  const rec = (c.recommendations || []).find(r => r.company.toLowerCase() === targetComp.toLowerCase()) ||
-              c.recommendations?.[0];
+  const targetComp = activeUser.clientCompany;
+  if (!targetComp) return;
+  const rec = (c.recommendations || []).find(r => String(r.company || "").toLowerCase() === targetComp.toLowerCase());
   if (rec) {
     rec.statusCode = 19; // Resume rejected
     rec.reason = reason.trim();
@@ -4915,7 +5119,7 @@ function renderMasterChipList(listEl, items, deleteFnName) {
   listEl.innerHTML = items.map((item, i) => `
     <li style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border-table);">
       <span>${escapeHtml(item)}</span>
-      <button type="button" class="btn-outlined" onclick="${deleteFnName}(${i})" style="padding: 2px 6px; font-size: 11px;">✕</button>
+      <button type="button" class="btn-outlined" onclick="${deleteFnName}(${i})" aria-label="Remove ${escapeHtml(item)}" style="padding: 2px 6px; font-size: 11px;">✕</button>
     </li>
   `).join("");
 }
@@ -5133,6 +5337,8 @@ function showToast(msg) {
   if (!stack) {
     stack = document.createElement("div");
     stack.className = "toast-stack";
+    stack.setAttribute("role", "status");
+    stack.setAttribute("aria-live", "polite");
     document.body.appendChild(stack);
   }
   const item = document.createElement("div");
@@ -5222,15 +5428,15 @@ function renderCareerPortal() {
         <span>Posted: ${escapeHtml(job.postedDate || "Recent")} • Exp: ${escapeHtml(job.experienceReq || job.experienceRequired || "3+ yrs")}</span>
         <div style="display: flex; gap: 6px; align-items: center;">
           ${!isClientRole ? `
-          <button type="button" class="btn-outlined" onclick="openEditJobModal('${job.id}')" style="height: 28px; font-size: 11px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px;" title="Edit Lowongan">
+          <button type="button" class="btn-outlined" data-career-action="edit" data-job-id="${escapeHtml(job.id)}" style="height: 28px; font-size: 11px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px;" title="Edit Lowongan">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             <span>Edit</span>
           </button>
-          <button type="button" class="btn-solid" onclick="openApplyJobModal('${job.id}')" style="height: 28px; font-size: 11.5px; padding: 0 12px;">
+          <button type="button" class="btn-solid" data-career-action="apply" data-job-id="${escapeHtml(job.id)}" style="height: 28px; font-size: 11.5px; padding: 0 12px;">
             ${t("btnApplyJob")}
           </button>
           ` : `
-          <button type="button" class="btn-outlined" onclick="jumpToClientCandidates(decodeURIComponent('${encodeURIComponent(job.company)}'))" style="height: 28px; font-size: 11.5px; padding: 0 12px;">
+          <button type="button" class="btn-outlined" data-career-action="candidates" data-company="${escapeHtml(job.company)}" style="height: 28px; font-size: 11.5px; padding: 0 12px;">
             ${t("btnViewClientCandidates")}
           </button>
           `}
@@ -5238,6 +5444,17 @@ function renderCareerPortal() {
       </div>
     </div>
   `).join("");
+  if (container.dataset.careerBound !== "1") {
+    container.dataset.careerBound = "1";
+    container.addEventListener("click", ev => {
+      const btn = ev.target.closest("[data-career-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-career-action");
+      if (action === "edit") openEditJobModal(btn.getAttribute("data-job-id"));
+      else if (action === "apply") openApplyJobModal(btn.getAttribute("data-job-id"));
+      else if (action === "candidates") jumpToClientCandidates(btn.getAttribute("data-company") || "");
+    });
+  }
 }
 
 function openApplyJobModal(jobId) {
@@ -5267,7 +5484,7 @@ function openApplyJobModal(jobId) {
   modal?.showModal();
 }
 
-function handleApplyJobSubmit(e) {
+async function handleApplyJobSubmit(e) {
   e.preventDefault();
   const jobId = document.getElementById("applyJobId")?.value;
   const fullName = document.getElementById("applyFullName")?.value.trim();
@@ -5305,9 +5522,10 @@ function handleApplyJobSubmit(e) {
   const uploadedCv = pendingUploadedCvData && pendingUploadedCvData.mode === "apply" ? pendingUploadedCvData : null;
   const parsedExtra = uploadedCv?.parsed || {};
 
-  const fileKey = uploadedCv?.fileDataUrl ? `cv_${candidateId}_v1_${Date.now()}` : null;
+  let fileKey = uploadedCv?.fileDataUrl ? `cv_${candidateId}_v1_${Date.now()}` : null;
   if (fileKey && uploadedCv.fileDataUrl && typeof CvFileDB !== "undefined") {
-    CvFileDB.saveFile(fileKey, uploadedCv.fileDataUrl);
+    const savedToDb = await CvFileDB.saveFile(fileKey, uploadedCv.fileDataUrl);
+    if (!savedToDb) fileKey = null;
   }
 
   const newCand = {
@@ -5422,6 +5640,7 @@ function goToTodayCalendar() {
 window.goToTodayCalendar = goToTodayCalendar;
 
 function changeCalendarMonth(delta) {
+  currentCalendarDate.setDate(1);
   currentCalendarDate.setMonth(currentCalendarDate.getMonth() + delta);
   renderGoogleCalendarGrid();
 }
@@ -5484,15 +5703,15 @@ function renderGoogleCalendarGrid() {
     const eventsHtml = dayInterviews.map(item => {
       const timeStr = item.dateTime.includes("T") ? item.dateTime.split("T")[1].substring(0, 5) : "";
       return `
-        <div class="gcal-event ${item.status === 'Completed' ? 'completed' : ''}" onclick="event.stopPropagation(); openInterviewDetailsModal('${item.id}')" title="${escapeHtml(item.candidateName)} - ${escapeHtml(item.position)}">
-          <span class="gcal-event-time">${timeStr}</span>
+        <div class="gcal-event ${item.status === 'Completed' ? 'completed' : ''}" role="button" tabindex="0" data-int-id="${escapeHtml(item.id)}" title="${escapeHtml(item.candidateName)} - ${escapeHtml(item.position)}">
+          <span class="gcal-event-time">${escapeHtml(timeStr)}</span>
           <span class="gcal-event-title">${escapeHtml(item.candidateName)}</span>
         </div>
       `;
     }).join("");
 
     cellsHtml += `
-      <div class="gcal-cell other-month" onclick="handleGcalCellClick('${dateStr}')">
+      <div class="gcal-cell other-month" role="button" tabindex="0" data-gcal-date="${dateStr}">
         <div class="gcal-cell-header">
           <span class="gcal-cell-badge">${label}</span>
         </div>
@@ -5511,15 +5730,15 @@ function renderGoogleCalendarGrid() {
     const eventsHtml = dayInterviews.map(item => {
       const timeStr = item.dateTime.includes("T") ? item.dateTime.split("T")[1].substring(0, 5) : "";
       return `
-        <div class="gcal-event ${item.status === 'Completed' ? 'completed' : ''}" onclick="event.stopPropagation(); openInterviewDetailsModal('${item.id}')" title="${escapeHtml(item.candidateName)} - ${escapeHtml(item.position)} (${escapeHtml(item.company)})">
-          <span class="gcal-event-time">${timeStr}</span>
+        <div class="gcal-event ${item.status === 'Completed' ? 'completed' : ''}" role="button" tabindex="0" data-int-id="${escapeHtml(item.id)}" title="${escapeHtml(item.candidateName)} - ${escapeHtml(item.position)} (${escapeHtml(item.company)})">
+          <span class="gcal-event-time">${escapeHtml(timeStr)}</span>
           <span class="gcal-event-title">${escapeHtml(item.candidateName)}</span>
         </div>
       `;
     }).join("");
 
     cellsHtml += `
-      <div class="gcal-cell" onclick="handleGcalCellClick('${dateStr}')">
+      <div class="gcal-cell" role="button" tabindex="0" data-gcal-date="${dateStr}">
         <div class="gcal-cell-header">
           <span class="gcal-cell-badge ${isToday ? 'today' : ''}">${label}</span>
         </div>
@@ -5541,15 +5760,15 @@ function renderGoogleCalendarGrid() {
     const eventsHtml = dayInterviews.map(item => {
       const timeStr = item.dateTime.includes("T") ? item.dateTime.split("T")[1].substring(0, 5) : "";
       return `
-        <div class="gcal-event ${item.status === 'Completed' ? 'completed' : ''}" onclick="event.stopPropagation(); openInterviewDetailsModal('${item.id}')" title="${escapeHtml(item.candidateName)} - ${escapeHtml(item.position)}">
-          <span class="gcal-event-time">${timeStr}</span>
+        <div class="gcal-event ${item.status === 'Completed' ? 'completed' : ''}" role="button" tabindex="0" data-int-id="${escapeHtml(item.id)}" title="${escapeHtml(item.candidateName)} - ${escapeHtml(item.position)}">
+          <span class="gcal-event-time">${escapeHtml(timeStr)}</span>
           <span class="gcal-event-title">${escapeHtml(item.candidateName)}</span>
         </div>
       `;
     }).join("");
 
     cellsHtml += `
-      <div class="gcal-cell other-month" onclick="handleGcalCellClick('${dateStr}')">
+      <div class="gcal-cell other-month" role="button" tabindex="0" data-gcal-date="${dateStr}">
         <div class="gcal-cell-header">
           <span class="gcal-cell-badge">${label}</span>
         </div>
@@ -5559,6 +5778,29 @@ function renderGoogleCalendarGrid() {
   }
 
   container.innerHTML = `<div class="gcal-grid">${cellsHtml}</div>`;
+  if (container.dataset.gcalBound !== "1") {
+    container.dataset.gcalBound = "1";
+    const handleActivate = (target) => {
+      const evEl = target.closest("[data-int-id]");
+      if (evEl) {
+        openInterviewDetailsModal(evEl.getAttribute("data-int-id"));
+        return;
+      }
+      const cellEl = target.closest("[data-gcal-date]");
+      if (cellEl) {
+        handleGcalCellClick(cellEl.getAttribute("data-gcal-date"));
+      }
+    };
+    container.addEventListener("click", ev => handleActivate(ev.target));
+    container.addEventListener("keydown", ev => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        if (ev.target.closest("[data-int-id], [data-gcal-date]")) {
+          ev.preventDefault();
+          handleActivate(ev.target);
+        }
+      }
+    });
+  }
 }
 
 function renderInterviewAgendaList() {
@@ -5594,9 +5836,9 @@ function renderInterviewAgendaList() {
 
         <div style="margin-top: 10px;">
           <h4 style="font-size: 14px; font-weight: 700; color: var(--text-primary);">
-            <a href="javascript:void(0)" onclick="openCandidateProfileModal('${item.candidateId}')" style="color: var(--text-primary); font-weight: 700; text-decoration: underline;">
+            <button type="button" class="candidate-link" onclick="openCandidateProfileModal('${escapeHtml(item.candidateId)}')" style="color: var(--text-primary); font-weight: 700; text-decoration: underline;">
               ${escapeHtml(item.candidateName)}
-            </a>
+            </button>
           </h4>
           <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
             ${escapeHtml(item.round || "Round 1")} • <strong>${escapeHtml(item.position)}</strong> at <strong>${escapeHtml(item.company)}</strong>
@@ -5608,11 +5850,11 @@ function renderInterviewAgendaList() {
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-base); gap: 6px; flex-wrap: wrap;">
-          <button type="button" class="btn-outlined" onclick="downloadIcsCalendar('${item.id}')" style="height: 24px; font-size: 11px; padding: 0 8px;">
+          <button type="button" class="btn-outlined" onclick="downloadIcsCalendar('${escapeHtml(item.id)}')" style="height: 24px; font-size: 11px; padding: 0 8px;">
             Export .ICS
           </button>
           <div style="display: flex; gap: 6px;">
-            ${item.meetingLink ? `
+            ${isValidHttpUrl(item.meetingLink) ? `
               <a href="${escapeHtml(item.meetingLink)}" target="_blank" rel="noopener noreferrer" class="interview-join-btn">
                 Join ${escapeHtml(item.platform || "Meet")}
               </a>
@@ -5699,7 +5941,7 @@ function openInterviewDetailsModal(interviewId) {
         </button>
       </div>
       <div style="display: flex; gap: 8px;">
-        ${item.meetingLink ? `
+        ${isValidHttpUrl(item.meetingLink) ? `
           <a href="${escapeHtml(item.meetingLink)}" target="_blank" rel="noopener noreferrer" class="interview-join-btn" style="height: 32px; display: inline-flex; align-items: center; padding: 0 12px; font-size: 12px; text-decoration: none;">
             Gabung ${escapeHtml(item.platform || "Meet")}
           </a>
@@ -5848,7 +6090,9 @@ function handleScheduleInterviewSubmit(e) {
     showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidMeetingUrl"), type: "warning" });
     return;
   }
-  const finalMeetingLink = meetingLink || (platform === "Onsite Office" ? "Onsite Client Office" : "https://meet.google.com/tt-meet");
+  const finalMeetingLink = platform === "Onsite Office"
+    ? ""
+    : (meetingLink || "https://meet.google.com/nk-meet");
 
   const newIntId = `INT-${Math.floor(1000 + Math.random() * 9000)}`;
   const interviewRecord = {
@@ -5877,7 +6121,7 @@ function handleScheduleInterviewSubmit(e) {
       targetRec.isActive = true;
     }
     targetRec.timestamp = nowFormatted;
-    targetRec.notes = `${round} scheduled for ${dateTime}. Meeting: ${meetingLink}`;
+    targetRec.notes = `${round} scheduled for ${dateTime}.${finalMeetingLink ? ` Meeting: ${finalMeetingLink}` : ` Platform: ${platform}`}`;
   } else {
     targetCand.recommendedCompany = company;
     targetCand.recommendedPosition = position;
@@ -5927,21 +6171,33 @@ function markInterviewComplete(interviewId) {
   item.status = "Completed";
   saveInterviews(scheduledInterviews);
 
-  // Update candidate status to 21 (Interview Passed)
+  // Advance candidate status to 21 (Interview Passed) without downgrading higher active stages (22, 30, 31, 40, 41)
   const cand = candidates.find(c => c.id === item.candidateId);
   if (cand) {
-    const rec = cand.recommendations?.find(r => r.company.toLowerCase() === item.company.toLowerCase()) || cand.recommendations?.[0];
+    const rec = cand.recommendations?.find(r => String(r.company || "").toLowerCase() === String(item.company || "").toLowerCase()) || cand.recommendations?.[0];
     if (rec) {
-      rec.statusCode = 21;
+      if (rec.statusCode < 21 || STATUS_CODES[rec.statusCode]?.isFailed) {
+        rec.statusCode = 21;
+        rec.isActive = true;
+      }
       rec.timestamp = formatTimestamp(new Date());
       rec.notes = `${item.round} marked as Passed/Completed. Candidate ready for next stage or Offer proposal.`;
       saveCandidates(candidates);
     }
   }
 
+  addAuditLog("INTERVIEW_COMPLETED", `Candidate ${item.candidateName}`, `Marked ${item.round} at ${item.company} as Completed`);
   showToast(`Round marked as Completed! Candidate advanced to Code 21 (Interview Passed).`);
   renderInterviewCalendar();
   renderResumeTable();
+}
+
+function escapeIcsText(val) {
+  return String(val ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
 }
 
 function downloadIcsCalendar(interviewId) {
@@ -5956,6 +6212,17 @@ function downloadIcsCalendar(interviewId) {
     return d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   };
 
+  const summaryText = `Interview: ${item.candidateName} - ${item.position} (${item.company})`;
+  const descRaw = [
+    `Candidate: ${item.candidateName}`,
+    `Position: ${item.position}`,
+    `Company: ${item.company}`,
+    `Round: ${item.round}`,
+    `Interviewers: ${item.interviewers || "-"}`,
+    `Meeting Link: ${item.meetingLink || item.platform || "-"}`,
+    `Notes: ${item.notes || "-"}`
+  ].join("\n");
+
   const icsLines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -5967,9 +6234,9 @@ function downloadIcsCalendar(interviewId) {
     `DTSTAMP:${formatIcsTime(new Date())}`,
     `DTSTART:${formatIcsTime(startDt)}`,
     `DTEND:${formatIcsTime(endDt)}`,
-    `SUMMARY:Interview: ${item.candidateName} - ${item.position} (${item.company})`,
-    `DESCRIPTION:Candidate: ${item.candidateName}\\nPosition: ${item.position}\\nCompany: ${item.company}\\nRound: ${item.round}\\nInterviewers: ${item.interviewers}\\nMeeting Link: ${item.meetingLink}\\nNotes: ${item.notes || "-"}`,
-    `LOCATION:${item.meetingLink || item.platform}`,
+    `SUMMARY:${escapeIcsText(summaryText)}`,
+    `DESCRIPTION:${escapeIcsText(descRaw)}`,
+    `LOCATION:${escapeIcsText(item.meetingLink || item.platform || "TBD")}`,
     "STATUS:CONFIRMED",
     "SEQUENCE:0",
     "END:VEVENT",
@@ -5990,6 +6257,15 @@ function downloadIcsCalendar(interviewId) {
 /**
  * 14C. OFFICIAL OFFER LETTER GENERATOR (Fase 4C)
  */
+function getActiveRecommendationForOffer(c) {
+  const recs = Array.isArray(c?.recommendations) ? c.recommendations : [];
+  return recs.find(r => r.statusCode === 31) ||
+    recs.find(r => r.statusCode === 30) ||
+    recs.find(r => r.isActive !== false && !STATUS_CODES[r.statusCode]?.isFailed) ||
+    recs[0] ||
+    null;
+}
+
 function openOfferLetterModal(candidateId) {
   const c = candidates.find(item => item.id === candidateId);
   if (!c) return;
@@ -6005,12 +6281,16 @@ function openOfferLetterModal(candidateId) {
   if (sendBtn) sendBtn.setAttribute("data-candidate-id", c.id);
   if (acceptBtn) acceptBtn.setAttribute("data-candidate-id", c.id);
 
-  const fallbackIso = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const defaultStartIso = isValidIsoDateString(c.startDate) ? c.startDate.trim() : fallbackIso;
-  if (startInput) startInput.value = defaultStartIso;
-  if (sigInput) sigInput.value = c.digitalSignature || "";
+  const activeRec = getActiveRecommendationForOffer(c);
+  const rec = activeRec || { company: c.recommendedCompany || "alauda", position: c.recommendedPosition || "Software Engineer" };
+  const recSignature = activeRec?.digitalSignature || (activeRec ? "" : c.digitalSignature || "");
+  const recStartDate = activeRec?.startDate || c.startDate;
 
-  const rec = c.recommendations?.[0] || { company: c.recommendedCompany || "alauda", position: c.recommendedPosition || "Software Engineer" };
+  const fallbackIso = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const defaultStartIso = isValidIsoDateString(recStartDate) ? recStartDate.trim() : fallbackIso;
+  if (startInput) startInput.value = defaultStartIso;
+  if (sigInput) sigInput.value = recSignature;
+
   const companyName = rec.company || "Client Enterprise Partner";
   const positionName = rec.position || "Senior Professional";
   const salaryExp = c.salaryExpectation || "IDR 25,000,000 / month";
@@ -6025,9 +6305,9 @@ function openOfferLetterModal(candidateId) {
         <p style="font-size: 11px; color: var(--text-muted);">Equity Tower Level 22, SCBD, Senayan, Jakarta Selatan</p>
       </div>
       <div style="text-align: right; font-size: 11.5px; color: var(--text-secondary);">
-        <div><strong>Ref:</strong> TT-OFFER/${new Date().getFullYear()}/${c.id}</div>
+        <div><strong>Ref:</strong> NK-OFFER/${new Date().getFullYear()}/${escapeHtml(c.id)}</div>
         <div style="margin-top: 3px;"><strong>Date:</strong> ${todayStr}</div>
-        <div style="margin-top: 3px;"><span class="status-count-badge" style="background: ${c.digitalSignature ? 'var(--success-color)' : 'var(--brand-primary)'}; color: ${c.digitalSignature ? '#ffffff' : '#161922'}; font-weight: 800;">${c.digitalSignature ? 'SIGNED & ACCEPTED' : 'OFFICIAL OFFER'}</span></div>
+        <div style="margin-top: 3px;"><span class="status-count-badge" style="background: ${recSignature ? 'var(--success-color)' : 'var(--brand-primary)'}; color: ${recSignature ? '#ffffff' : '#161922'}; font-weight: 800;">${recSignature ? 'SIGNED & ACCEPTED' : 'OFFICIAL OFFER'}</span></div>
       </div>
     </div>
 
@@ -6100,8 +6380,8 @@ function openOfferLetterModal(candidateId) {
         </div>
       </div>
       <div>
-        <p style="font-size: 11px; color: var(--text-muted); margin-bottom: ${c.digitalSignature ? '12px' : '40px'};">Accepted and Agreed:<br><strong>Candidate Acceptance</strong></p>
-        ${c.digitalSignature ? `<div class="esign-script" style="margin-bottom: 6px;">/s/ ${escapeHtml(c.digitalSignature)}</div><div style="font-size: 10px; color: var(--success-color); margin-bottom: 6px;">Digitally Signed • Start Date: ${escapeHtml(defaultStartIso)}</div>` : ""}
+        <p style="font-size: 11px; color: var(--text-muted); margin-bottom: ${recSignature ? '12px' : '40px'};">Accepted and Agreed:<br><strong>Candidate Acceptance</strong></p>
+        ${recSignature ? `<div class="esign-script" style="margin-bottom: 6px;">/s/ ${escapeHtml(recSignature)}</div><div style="font-size: 10px; color: var(--success-color); margin-bottom: 6px;">Digitally Signed • Start Date: ${escapeHtml(defaultStartIso)}</div>` : ""}
         <div style="border-top: 1px solid var(--border-strong); width: 200px; font-size: 11px; padding-top: 4px;">
           ${escapeHtml(c.name)}<br>
           <span style="font-size: 10px; color: var(--text-muted);">Signature & Date</span>
@@ -6123,11 +6403,13 @@ function handleSendOfferClick() {
   const c = candidates.find(item => item.id === candId);
   if (!c) return;
 
-  const rec = c.recommendations?.[0];
+  if (!Array.isArray(c.recommendations)) c.recommendations = [];
+  const rec = getActiveRecommendationForOffer(c);
   const nowFormatted = formatTimestamp(new Date());
 
   if (rec) {
     rec.statusCode = 30; // Offer Proposed
+    rec.isActive = true;
     rec.timestamp = nowFormatted;
     rec.notes = `Official Employment Offer Letter generated and dispatched to candidate (Code 30 - Offer Proposed).`;
   } else {
@@ -7737,14 +8019,21 @@ function renderKanbanBoard(filteredCandidates) {
       e.preventDefault();
       colEl.classList.add("drag-over");
     });
-    colEl.addEventListener("dragleave", () => {
-      colEl.classList.remove("drag-over");
+    colEl.addEventListener("dragleave", e => {
+      if (!e.relatedTarget || !colEl.contains(e.relatedTarget)) {
+        colEl.classList.remove("drag-over");
+      }
     });
     colEl.addEventListener("drop", async e => {
       e.preventDefault();
       colEl.classList.remove("drag-over");
       const cid = draggedCandidateId || e.dataTransfer?.getData("text/plain");
+      const targetStage = colEl.getAttribute("data-stage-key");
       const targetCode = parseInt(colEl.getAttribute("data-drop-code"), 10);
+      const cand = candidates.find(item => item.id === cid);
+      if (cand && targetStage && getStageTabForCode(computeCandidateBadge(cand)) === targetStage) {
+        return;
+      }
       if (cid && !isNaN(targetCode)) {
         await transitionCandidateStage(cid, targetCode);
       }
@@ -7768,13 +8057,15 @@ function renderKanbanBoard(filteredCandidates) {
  * 15C. PLACEMENT FEE & 90-DAY PROBATION WARRANTY TRACKER (Fase 5C)
  */
 function parseMonthlySalaryIDR(salStr) {
-  if (!salStr) return 25000000;
-  const cleaned = String(salStr).replace(/\./g, "").replace(/,/g, "");
-  const mMatch = cleaned.match(/(\d+)\s*M/i);
-  if (mMatch) return parseInt(mMatch[1], 10) * 1000000;
+  if (!salStr) return 0;
+  const raw = String(salStr).trim();
+  if (/^(negotiable|-|tbd|competitive)$/i.test(raw)) return 0;
+  const mMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*(?:m|jt|juta)\b/i);
+  if (mMatch) return Math.round(parseFloat(mMatch[1].replace(",", ".")) * 1000000);
+  const cleaned = raw.replace(/\./g, "").replace(/,/g, "");
   const numMatch = cleaned.match(/(\d{7,})/);
   if (numMatch) return parseInt(numMatch[1], 10);
-  return 25000000;
+  return 0;
 }
 
 function renderWarrantyTracker() {
@@ -7800,15 +8091,15 @@ function renderWarrantyTracker() {
   }
 
   tbody.innerHTML = placementItems.map(({ candidate: c, rec: r }) => {
-    const startDtStr = c.startDate || r.timestamp.split(" ")[0];
-    const startDt = new Date(startDtStr);
-    const warrantyEndDt = !isNaN(startDt) ? new Date(startDt.getTime() + warrantyDays * 24 * 60 * 60 * 1000) : null;
+    const startDtStr = r.startDate || c.startDate || (r.timestamp ? r.timestamp.split(" ")[0] : "");
+    const startDt = startDtStr ? new Date(startDtStr) : null;
+    const warrantyEndDt = startDt && !isNaN(startDt) ? new Date(startDt.getTime() + warrantyDays * 24 * 60 * 60 * 1000) : null;
     const warrantyEndStr = warrantyEndDt ? warrantyEndDt.toISOString().slice(0, 10) : "-";
 
     const monthlySal = parseMonthlySalaryIDR(c.salaryExpectation);
     const annualComp = monthlySal * 12;
     const estFee = Math.round(annualComp * (feeRate / 100));
-    const formattedFee = "IDR " + estFee.toLocaleString("id-ID");
+    const formattedFee = monthlySal > 0 ? ("IDR " + estFee.toLocaleString("id-ID")) : "Negotiable";
 
     const invStatus = r.invoiceStatus || (r.statusCode === 41 ? "Paid" : (r.statusCode === 40 ? "Invoiced" : "Draft"));
     const invColor = invStatus === "Paid" ? "var(--success-color)" : (invStatus === "Invoiced" ? "var(--warning-color)" : "var(--text-muted)");
@@ -7891,14 +8182,17 @@ function handleAcceptOfferEsign() {
 
   c.startDate = startDate;
   c.digitalSignature = sigName;
+  if (!Array.isArray(c.recommendations)) c.recommendations = [];
 
-  const rec = c.recommendations?.[0];
+  const rec = getActiveRecommendationForOffer(c);
   const nowFormatted = formatTimestamp(new Date());
 
   if (rec) {
     rec.statusCode = 31; // Offer Accepted
     rec.timestamp = nowFormatted;
     rec.isActive = true;
+    rec.digitalSignature = sigName;
+    rec.startDate = startDate;
     rec.notes = `Offer signed digitally by "${sigName}". Confirmed start date: ${startDate} (Code 31 - Offer Accepted).`;
     c.recommendations.forEach(otherR => {
       if (otherR.id !== rec.id && otherR.isActive) {
@@ -7915,6 +8209,8 @@ function handleAcceptOfferEsign() {
       statusCode: 31,
       timestamp: nowFormatted,
       consultantName: activeUser.name,
+      digitalSignature: sigName,
+      startDate: startDate,
       notes: `Offer signed digitally by "${sigName}". Start Date: ${startDate}.`,
       isActive: true
     });
@@ -8282,27 +8578,53 @@ function exportFullDatabaseJson() {
 }
 
 function importFullDatabaseJson(file) {
+  if (activeUser.role !== "superadmin") {
+    showAlertDialog({ title: t("alertAccessDenied"), message: t("alertSuperAdminOnly") || "Super Admin role required to restore database backups.", type: "danger" });
+    return;
+  }
+  if (!file || file.size > 15 * 1024 * 1024) {
+    showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidBackupJson"), type: "danger" });
+    return;
+  }
   const reader = new FileReader();
   reader.onload = ev => {
     try {
       const parsed = JSON.parse(String(ev.target?.result || "{}"));
-      if (!Array.isArray(parsed.candidates)) {
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray(parsed.candidates)) {
         showAlertDialog({ title: t("alertNotification"), message: t("alertInvalidBackupJson"), type: "danger" });
         return;
       }
-      candidates = parsed.candidates;
+      const validCands = parsed.candidates.filter(c => c && typeof c === "object" && typeof c.id === "string" && typeof c.name === "string");
+      candidates = validCands;
       saveCandidates(candidates);
-      if (Array.isArray(parsed.openJobs)) { openJobs = parsed.openJobs; saveOpenJobs(openJobs); }
-      if (Array.isArray(parsed.scheduledInterviews)) { scheduledInterviews = parsed.scheduledInterviews; saveInterviews(scheduledInterviews); }
-      if (Array.isArray(parsed.notifications)) { notifications = parsed.notifications; saveNotifications(notifications); }
-      if (Array.isArray(parsed.masterCompanies)) { masterCompanies = parsed.masterCompanies; saveMasterCompanies(masterCompanies); }
-      if (Array.isArray(parsed.masterPositions)) { masterPositions = parsed.masterPositions; saveMasterPositions(masterPositions); }
-      if (Array.isArray(parsed.users)) { USERS = parsed.users; saveUsers(USERS); }
-      if (parsed.systemSettings) { systemSettings = parsed.systemSettings; saveSystemSettings(systemSettings); }
+      if (Array.isArray(parsed.openJobs)) { openJobs = parsed.openJobs.filter(j => j && typeof j === "object"); saveOpenJobs(openJobs); }
+      if (Array.isArray(parsed.scheduledInterviews)) { scheduledInterviews = parsed.scheduledInterviews.filter(i => i && typeof i === "object"); saveInterviews(scheduledInterviews); }
+      if (Array.isArray(parsed.notifications)) { notifications = parsed.notifications.filter(n => n && typeof n === "object"); saveNotifications(notifications); }
+      if (Array.isArray(parsed.masterCompanies)) { masterCompanies = parsed.masterCompanies.filter(x => typeof x === "string"); saveMasterCompanies(masterCompanies); }
+      if (Array.isArray(parsed.masterPositions)) { masterPositions = parsed.masterPositions.filter(x => typeof x === "string"); saveMasterPositions(masterPositions); }
+      if (Array.isArray(parsed.users)) {
+        const validUsers = parsed.users.filter(u => u && typeof u === "object" && typeof u.id === "string" && typeof u.role === "string");
+        const hasAdmin = validUsers.some(u => u.role === "superadmin" && u.active !== false);
+        if (hasAdmin) {
+          USERS = validUsers;
+          saveUsers(USERS);
+        }
+      }
+      if (parsed.systemSettings && typeof parsed.systemSettings === "object" && !Array.isArray(parsed.systemSettings)) {
+        const safeSettings = {};
+        if (typeof parsed.systemSettings.duplicateWindowMonths === "number") safeSettings.duplicateWindowMonths = parsed.systemSettings.duplicateWindowMonths;
+        if (typeof parsed.systemSettings.agencyFeePercent === "number") safeSettings.agencyFeePercent = parsed.systemSettings.agencyFeePercent;
+        if (typeof parsed.systemSettings.warrantyDays === "number") safeSettings.warrantyDays = parsed.systemSettings.warrantyDays;
+        systemSettings = { ...systemSettings, ...safeSettings };
+        saveSystemSettings(systemSettings);
+      }
 
       document.getElementById("userProfileDropdown")?.classList.remove("open");
       addAuditLog("JSON_BACKUP_RESTORE", "Full Database", `Restored ${candidates.length} candidates from ${file.name}`);
+      syncMasterDatalists();
+      syncSystemSettingsInputs();
       renderAllViews();
+      applyRolePermissions();
       showToast(`Restored database backup (${candidates.length} candidates)!`);
     } catch (err) {
       showAlertDialog({ title: t("alertNotification"), message: t("alertFailedParseBackup").replace("{error}", err.message), type: "danger" });
@@ -8395,7 +8717,7 @@ async function handleBatchTag() {
   let updatedCount = 0;
   candidates.forEach(c => {
     if (!selectedCandidateIds.has(c.id)) return;
-    if (!Array.isArray(c.tags)) c.tags = ["Siap Relokasi", "Verified"];
+    if (!Array.isArray(c.tags)) c.tags = [];
     if (!c.tags.includes(tag)) c.tags.push(tag);
     updatedCount++;
   });
@@ -8425,7 +8747,8 @@ async function handleBatchArchive() {
   let lockedSkipped = 0;
   candidates.forEach(c => {
     if (!selectedCandidateIds.has(c.id)) return;
-    if (computeCandidateBadge(c) >= 40) {
+    const badge = computeCandidateBadge(c);
+    if (badge === 40 || badge === 41) {
       lockedSkipped++;
       return;
     }
@@ -8480,23 +8803,22 @@ async function handleBatchRecommend() {
     const targetPos = customPos || c.recommendedPosition || masterPositions[0] || "Senior Engineer";
     const evalResult = evaluateRecRepeatRules(c, company, targetPos, activeUser.name);
 
-    if (evalResult.blocked || (evalResult.requiresManager && activeUser.role === "consultant")) {
+    if (evalResult.blocked || evalResult.requiresReason || (evalResult.requiresManager && activeUser.role === "consultant")) {
       blockedList.push(c.name);
       return;
     }
 
     c.recommendedCompany = company;
     c.recommendedPosition = targetPos;
-    c.entryTime = nowStr;
     if (!Array.isArray(c.recommendations)) c.recommendations = [];
     c.recommendations.unshift({
-      id: `REC-${Date.now().toString().slice(-4)}-${Math.floor(Math.random() * 90 + 10)}`,
+      id: `REC-${Date.now()}-${passedCount}`,
       company,
       position: targetPos,
       statusCode: 10,
       consultantName: activeUser.name,
       timestamp: nowStr,
-      reason: evalResult.requiresReason ? "Batch campaign submission" : "",
+      reason: "",
       notes: "Batch recommended via Resume Lib.",
       isActive: true
     });

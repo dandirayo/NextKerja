@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -19,6 +19,7 @@
   <meta property="og:description" content="Sistem manajemen rekrutmen konsultan dan pustaka resume berstandar enterprise.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dandirayo.github.io/NextKerja/">
+  <link rel="canonical" href="https://dandirayo.github.io/NextKerja/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23121603'/%3E%3Cpath d='M16 5L5 25h6.5L16 15.5 20.5 25H27L16 5z' fill='%23ffffff'/%3E%3Cpath d='M12.5 20.5h7L21.5 25h-11l2-4.5z' fill='%23ccf535'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/style.css?v=20261210b">
 </head>
@@ -337,6 +338,7 @@
            PANEL 1: RESUME LIB (Matches Screenshot & PRD.md)
            ==================================================================== -->
       <section id="panel-resumeLib" class="workspace-panel active">
+        <h1 class="sr-only">Next Kerja — Enterprise Recruitment &amp; Resume Library</h1>
 
         <!-- Row 1: Unified Command & Action Bar (Linear / Ashby / Stripe Enterprise Style) -->
         <div class="search-row ats-command-bar">
@@ -345,9 +347,9 @@
               <span class="joined-search-icon" aria-hidden="true">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               </span>
-              <input type="text" id="searchCandidateName" class="joined-input joined-input-name" data-i18n-ph="phCandidateName" placeholder="Candidate Name">
+              <input type="text" id="searchCandidateName" class="joined-input joined-input-name" aria-label="Candidate Name" data-i18n-ph="phCandidateName" placeholder="Candidate Name">
               <span class="joined-divider" aria-hidden="true"></span>
-              <input type="text" id="searchKeyword" class="joined-input joined-input-kw" data-i18n-ph="phKeyword" placeholder="Key word">
+              <input type="text" id="searchKeyword" class="joined-input joined-input-kw" aria-label="Keyword Search" data-i18n-ph="phKeyword" placeholder="Key word">
               <span class="joined-divider" aria-hidden="true"></span>
               <select id="searchStateSelect" class="joined-select" aria-label="State">
                 <option value="all" data-i18n="phState">Status</option>
@@ -473,36 +475,36 @@
         <!-- Row 2: Quiet Pipeline Strip with Live Counters & View Controls -->
         <div class="pipeline-bar ats-pipeline-strip">
           <div class="stage-tabs" role="tablist" aria-label="Pipeline Stage Filters">
-            <button type="button" class="stage-tab active" data-stage="all">
+            <button type="button" class="stage-tab active" role="tab" aria-selected="true" data-stage="all">
               <span data-i18n="stageAll">All</span>
               <span class="stage-count" data-stage-count="all">0</span>
             </button>
-            <button type="button" class="stage-tab" data-stage="new">
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="new">
               <span data-i18n="stageNew">New</span>
               <span class="stage-count" data-stage-count="new">0</span>
             </button>
-            <button type="button" class="stage-tab" data-stage="pending">
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="pending">
               <span data-i18n="stagePending">Pending</span>
               <span class="stage-count" data-stage-count="pending">0</span>
             </button>
-            <button type="button" class="stage-tab" data-stage="pass">
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="pass">
               <span data-i18n="stagePass">Original resume pass</span>
               <span class="stage-count" data-stage-count="pass">0</span>
             </button>
-            <button type="button" class="stage-tab" data-stage="interview">
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="interview">
               <span data-i18n="stageInterview">Interview</span>
               <span class="stage-count" data-stage-count="interview">0</span>
             </button>
-            <button type="button" class="stage-tab" data-stage="offer">
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="offer">
               <span data-i18n="stageOffer">Offer</span>
               <span class="stage-count" data-stage-count="offer">0</span>
             </button>
-            <button type="button" class="stage-tab" data-stage="failed">
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="failed">
               <span data-i18n="stageFailed">Failed</span>
               <span class="stage-count" data-stage-count="failed">0</span>
               <span class="dot-danger" aria-hidden="true"></span>
             </button>
-            <button type="button" class="stage-tab" data-stage="entry">
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="entry">
               <span data-i18n="stageEntry">Entry</span>
               <span class="stage-count" data-stage-count="entry">0</span>
             </button>
@@ -579,7 +581,7 @@
 
           <div style="display: flex; align-items: center; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 6px;">
-              <span data-i18n="lblRowsPerPage">Rows per page:</span>
+              <label for="pageSizeSelect" data-i18n="lblRowsPerPage">Rows per page:</label>
               <select id="pageSizeSelect" class="ctrl-select" style="min-width: 65px; height: 26px;">
                 <option value="10">10</option>
                 <option value="20">20</option>
@@ -588,9 +590,9 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 6px;">
-              <button type="button" id="btnPrevPage" class="btn-outlined" style="height: 26px; padding: 0 8px;">&lt;</button>
+              <button type="button" id="btnPrevPage" class="btn-outlined" aria-label="Previous Page" style="height: 26px; padding: 0 8px;">&lt;</button>
               <span id="tablePageIndicator" style="font-weight: 500;">1 / 1</span>
-              <button type="button" id="btnNextPage" class="btn-outlined" style="height: 26px; padding: 0 8px;">&gt;</button>
+              <button type="button" id="btnNextPage" class="btn-outlined" aria-label="Next Page" style="height: 26px; padding: 0 8px;">&gt;</button>
             </div>
           </div>
         </div>
@@ -618,16 +620,16 @@
         <!-- Pane A: Recommendations View with Filters -->
         <div id="paneCbRecs">
           <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center;">
-            <select id="cbFilterConsultant" class="ctrl-select" style="min-width: 150px; height: 28px; font-size: 12px;">
+            <select id="cbFilterConsultant" class="ctrl-select" aria-label="Filter by Consultant" style="min-width: 150px; height: 28px; font-size: 12px;">
               <option value="all" data-i18n="optAllConsultants">All Consultants</option>
               <option value="Rina Wijaya">Rina Wijaya</option>
               <option value="Budi Hartono">Budi Hartono</option>
               <option value="Hendra Kusuma">Hendra Kusuma</option>
             </select>
-            <select id="cbFilterCompany" class="ctrl-select" style="min-width: 140px; height: 28px; font-size: 12px;">
+            <select id="cbFilterCompany" class="ctrl-select" aria-label="Filter by Company" style="min-width: 140px; height: 28px; font-size: 12px;">
               <option value="all" data-i18n="optAllCompanies">All Companies</option>
             </select>
-            <select id="cbFilterStatus" class="ctrl-select" style="min-width: 150px; height: 28px; font-size: 12px;">
+            <select id="cbFilterStatus" class="ctrl-select" aria-label="Filter by Status Stage" style="min-width: 150px; height: 28px; font-size: 12px;">
               <option value="all" data-i18n="optAllStages">All Status Stages</option>
               <option value="10">10 - Recommended to Client</option>
               <option value="12">12 - Original Resume Pass</option>
@@ -643,13 +645,13 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="colCandidate">Candidate</th>
-                  <th data-i18n="colRecPosition">Recommended Position</th>
-                  <th data-i18n="colRecCompany">Recommended Company</th>
-                  <th data-i18n="fldStage">Status Code</th>
-                  <th data-i18n="fldConsultant">Consultant</th>
-                  <th data-i18n="fldDate">Submission Time</th>
-                  <th data-i18n="fldNotes">Evaluation Notes / Reason</th>
+                  <th scope="col" data-i18n="colCandidate">Candidate</th>
+                  <th scope="col" data-i18n="colRecPosition">Recommended Position</th>
+                  <th scope="col" data-i18n="colRecCompany">Recommended Company</th>
+                  <th scope="col" data-i18n="fldStage">Status Code</th>
+                  <th scope="col" data-i18n="fldConsultant">Consultant</th>
+                  <th scope="col" data-i18n="fldDate">Submission Time</th>
+                  <th scope="col" data-i18n="fldNotes">Evaluation Notes / Reason</th>
                 </tr>
               </thead>
               <tbody id="globalRecTableBody"></tbody>
@@ -663,14 +665,14 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="colConsName">Consultant Name</th>
-                  <th data-i18n="colRole">Role</th>
-                  <th data-i18n="colNewAdded">New Candidates Added</th>
-                  <th data-i18n="colSubmissions">Submissions</th>
-                  <th data-i18n="colInterviews">Interviews</th>
-                  <th data-i18n="colHiredEntry">Hired (Entry)</th>
-                  <th data-i18n="colConvRate">Conversion Rate</th>
-                  <th data-i18n="colTargetAch">Target Achievement</th>
+                  <th scope="col" data-i18n="colConsName">Consultant Name</th>
+                  <th scope="col" data-i18n="colRole">Role</th>
+                  <th scope="col" data-i18n="colNewAdded">New Candidates Added</th>
+                  <th scope="col" data-i18n="colSubmissions">Submissions</th>
+                  <th scope="col" data-i18n="colInterviews">Interviews</th>
+                  <th scope="col" data-i18n="colHiredEntry">Hired (Entry)</th>
+                  <th scope="col" data-i18n="colConvRate">Conversion Rate</th>
+                  <th scope="col" data-i18n="colTargetAch">Target Achievement</th>
                 </tr>
               </thead>
               <tbody id="teamLeaderboardTableBody"></tbody>
@@ -684,13 +686,13 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="colCandidate">Candidate</th>
-                  <th data-i18n="colCompAndPos">Company & Position</th>
-                  <th data-i18n="fldStage">Stage Code</th>
-                  <th data-i18n="colWarranty90d">Start Date & Warranty (90d)</th>
-                  <th data-i18n="colEstFee">Est. Agency Fee</th>
-                  <th data-i18n="colInvoiceStatus">Invoice Status</th>
-                  <th data-i18n="colWarrantyActions">Warranty Actions</th>
+                  <th scope="col" data-i18n="colCandidate">Candidate</th>
+                  <th scope="col" data-i18n="colCompAndPos">Company & Position</th>
+                  <th scope="col" data-i18n="fldStage">Stage Code</th>
+                  <th scope="col" data-i18n="colWarranty90d">Start Date & Warranty (90d)</th>
+                  <th scope="col" data-i18n="colEstFee">Est. Agency Fee</th>
+                  <th scope="col" data-i18n="colInvoiceStatus">Invoice Status</th>
+                  <th scope="col" data-i18n="colWarrantyActions">Warranty Actions</th>
                 </tr>
               </thead>
               <tbody id="warrantyTrackerTableBody"></tbody>
@@ -725,19 +727,19 @@
         <!-- Sub-pane 1: Client Companies Directory -->
         <div id="subpane-clientOverview" class="client-subpane active">
           <div class="client-dir-toolbar">
-            <input type="text" id="clientDirSearchInput" class="ctrl-input" data-i18n-ph="phSearchClients" placeholder="Cari perusahaan klien atau posisi..." style="min-width: 220px; flex: 1; max-width: 340px;">
+            <input type="text" id="clientDirSearchInput" class="ctrl-input" aria-label="Search client companies or positions" data-i18n-ph="phSearchClients" placeholder="Cari perusahaan klien atau posisi..." style="min-width: 220px; flex: 1; max-width: 340px;">
             <button type="button" id="btnAddClientDirect" class="btn-solid" data-i18n="btnAddClientDirect">+ Tambah Perusahaan Klien</button>
           </div>
           <div tabindex="0" role="region" aria-label="Client Companies" class="table-wrapper">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="colRecCompany">Perusahaan Klien</th>
-                  <th data-i18n="colOpenJobs">Lowongan Aktif</th>
-                  <th data-i18n="colActiveCandidates">Kandidat Aktif</th>
-                  <th data-i18n="colRecPosition">Posisi & Lowongan</th>
-                  <th data-i18n="colEntryTime">Aktivitas Terakhir</th>
-                  <th data-i18n="colClientActions">Aksi</th>
+                  <th scope="col" data-i18n="colRecCompany">Perusahaan Klien</th>
+                  <th scope="col" data-i18n="colOpenJobs">Lowongan Aktif</th>
+                  <th scope="col" data-i18n="colActiveCandidates">Kandidat Aktif</th>
+                  <th scope="col" data-i18n="colRecPosition">Posisi & Lowongan</th>
+                  <th scope="col" data-i18n="colEntryTime">Aktivitas Terakhir</th>
+                  <th scope="col" data-i18n="colClientActions">Aksi</th>
                 </tr>
               </thead>
               <tbody id="clientCompaniesTableBody"></tbody>
@@ -755,10 +757,10 @@
               </p>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-inline-size: 100%;">
-              <select id="careerFilterCompany" class="ctrl-select" style="min-width: 140px; height: 32px; font-size: 12px;">
+              <select id="careerFilterCompany" class="ctrl-select" aria-label="Filter Jobs by Company" style="min-width: 140px; height: 32px; font-size: 12px;">
                 <option value="all" data-i18n="optAllCompanies">All Companies</option>
               </select>
-              <input type="text" id="careerSearchQuery" class="ctrl-input" data-i18n-ph="phSearchJobs" placeholder="Search title or skills..." style="height: 32px; font-size: 12px;">
+              <input type="text" id="careerSearchQuery" class="ctrl-input" aria-label="Search jobs by title or skills" data-i18n-ph="phSearchJobs" placeholder="Search title or skills..." style="height: 32px; font-size: 12px;">
               <button type="button" id="btnOpenPostJobModal" class="btn-solid" style="height: 32px; font-size: 12px;" data-i18n="btnPostJob">+ Post Job Order</button>
             </div>
           </div>
@@ -777,7 +779,7 @@
             <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;" data-i18n="subPipelineReport">Comprehensive recruitment funnel, candidate demographics, and monthly inflow analysis.</p>
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-inline-size: 100%;">
-            <select id="analyticsDateRange" class="ctrl-select" style="min-width: 120px; height: 32px; font-size: 12px;">
+            <select id="analyticsDateRange" class="ctrl-select" aria-label="Analytics Date Range" style="min-width: 120px; height: 32px; font-size: 12px;">
               <option value="all" data-i18n="optAllTime">All Time</option>
               <option value="30d" data-i18n="optLast30Days">Last 30 Days</option>
               <option value="quarter" data-i18n="optThisQuarter">This Quarter</option>
@@ -840,12 +842,12 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>Log ID</th>
-                <th data-i18n="colAction">Action</th>
-                <th data-i18n="colEntity">Entity</th>
-                <th data-i18n="colDetails">Details</th>
-                <th data-i18n="colUser">User</th>
-                <th data-i18n="colTimestamp">Timestamp</th>
+                <th scope="col">Log ID</th>
+                <th scope="col" data-i18n="colAction">Action</th>
+                <th scope="col" data-i18n="colEntity">Entity</th>
+                <th scope="col" data-i18n="colDetails">Details</th>
+                <th scope="col" data-i18n="colUser">User</th>
+                <th scope="col" data-i18n="colTimestamp">Timestamp</th>
               </tr>
             </thead>
             <tbody id="auditLogsTableBody"></tbody>
@@ -867,7 +869,7 @@
           <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
             <h3 style="font-size: 13px; font-weight: 600; margin-bottom: 12px;" data-i18n="lblClientCompanies">Client Companies</h3>
             <form id="formAddMasterCompany" style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
-              <input type="text" id="newMasterCompanyName" class="ctrl-input" placeholder="New Client Company..." required style="flex: 1;">
+              <input type="text" id="newMasterCompanyName" class="ctrl-input" aria-label="New Client Company" placeholder="New Client Company..." required style="flex: 1;">
               <button type="submit" class="btn-solid" data-i18n="btnAddCompany">+ Add Client</button>
             </form>
             <ul id="settingsCompanyList" style="list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--border-base); border-radius: var(--radius-sm);"></ul>
@@ -877,7 +879,7 @@
           <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
             <h3 style="font-size: 13px; font-weight: 600; margin-bottom: 12px;" data-i18n="lblPositions">Job Positions</h3>
             <form id="formAddMasterPosition" style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
-              <input type="text" id="newMasterPositionName" class="ctrl-input" placeholder="New Position..." required style="flex: 1;">
+              <input type="text" id="newMasterPositionName" class="ctrl-input" aria-label="New Job Position" placeholder="New Position..." required style="flex: 1;">
               <button type="submit" class="btn-solid" data-i18n="btnAddPosition">+ Add Position</button>
             </form>
             <ul id="settingsPositionList" style="list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--border-base); border-radius: var(--radius-sm);"></ul>
@@ -887,7 +889,7 @@
           <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
             <h3 style="font-size: 13px; font-weight: 600; margin-bottom: 12px;" data-i18n="lblMasterLanguages">Master Languages (PG-02)</h3>
             <form id="formAddMasterLanguage" style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
-              <input type="text" id="newMasterLanguageName" class="ctrl-input" placeholder="New Language..." required style="flex: 1;">
+              <input type="text" id="newMasterLanguageName" class="ctrl-input" aria-label="New Language" placeholder="New Language..." required style="flex: 1;">
               <button type="submit" class="btn-solid" data-i18n="btnAddLanguage">+ Add Language</button>
             </form>
             <ul id="settingsLanguageList" style="list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--border-base); border-radius: var(--radius-sm);"></ul>
@@ -897,7 +899,7 @@
           <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
             <h3 style="font-size: 13px; font-weight: 600; margin-bottom: 12px;" data-i18n="lblMasterCountries">Master Countries / Nationalities (PG-02)</h3>
             <form id="formAddMasterCountry" style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
-              <input type="text" id="newMasterCountryName" class="ctrl-input" placeholder="New Country..." required style="flex: 1;">
+              <input type="text" id="newMasterCountryName" class="ctrl-input" aria-label="New Country" placeholder="New Country..." required style="flex: 1;">
               <button type="submit" class="btn-solid" data-i18n="btnAddCountry">+ Add Country</button>
             </form>
             <ul id="settingsCountryList" style="list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--border-base); border-radius: var(--radius-sm);"></ul>
@@ -911,11 +913,11 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>English Label</th>
-                  <th>Nama (Indonesia)</th>
-                  <th>Stage Tab</th>
-                  <th>Rule Flag</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">English Label</th>
+                  <th scope="col">Nama (Indonesia)</th>
+                  <th scope="col">Stage Tab</th>
+                  <th scope="col">Rule Flag</th>
                 </tr>
               </thead>
               <tbody id="settingsStatusDictTableBody"></tbody>
@@ -946,15 +948,15 @@
           </div>
 
           <form id="formAddUser" class="user-add-form">
-            <input type="text" id="newUserName" class="ctrl-input" placeholder="Full Name *" required minlength="2">
-            <input type="email" id="newUserEmail" class="ctrl-input" placeholder="Email Address *" required>
-            <select id="newUserRole" class="ctrl-select">
+            <input type="text" id="newUserName" class="ctrl-input" aria-label="Full Name" placeholder="Full Name *" required minlength="2">
+            <input type="email" id="newUserEmail" class="ctrl-input" aria-label="Email Address" placeholder="Email Address *" required>
+            <select id="newUserRole" class="ctrl-select" aria-label="User Role">
               <option value="consultant">Consultant (Recruiter)</option>
               <option value="manager">Team Manager</option>
               <option value="superadmin">Super Admin</option>
               <option value="client">Client HR (External)</option>
             </select>
-            <input type="text" id="newUserClientCompany" class="ctrl-input" list="masterCompaniesDatalist" placeholder="Client Company *" style="display: none;">
+            <input type="text" id="newUserClientCompany" class="ctrl-input" list="masterCompaniesDatalist" aria-label="Client Company" placeholder="Client Company *" style="display: none;">
             <button type="submit" class="btn-solid" data-i18n="btnAddUser">+ Add User</button>
           </form>
 
@@ -962,12 +964,12 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>User ID</th>
-                  <th data-i18n="fldFullName">Name</th>
-                  <th data-i18n="colRole">Role</th>
-                  <th data-i18n="colEmailOrg">Email / Organization</th>
-                  <th data-i18n="colStatus">Status</th>
-                  <th data-i18n="colAction">Actions</th>
+                  <th scope="col">User ID</th>
+                  <th scope="col" data-i18n="fldFullName">Name</th>
+                  <th scope="col" data-i18n="colRole">Role</th>
+                  <th scope="col" data-i18n="colEmailOrg">Email / Organization</th>
+                  <th scope="col" data-i18n="colStatus">Status</th>
+                  <th scope="col" data-i18n="colAction">Actions</th>
                 </tr>
               </thead>
               <tbody id="settingsUserListTableBody"></tbody>
@@ -1238,10 +1240,10 @@
             </div>
 
             <!-- Drag & Drop Zone -->
-            <div id="cvUploadDropzone" class="cv-upload-dropzone" tabindex="0" role="button" aria-label="Upload CV File (.pdf, .docx, .txt)">
+            <div id="cvUploadDropzone" class="cv-upload-dropzone">
               <input type="file" id="cvUploadFileInput" accept=".pdf,.docx,.doc,.txt,.md,.rtf" style="display: none;">
-              <div class="cv-dropzone-icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <div class="cv-dropzone-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="17 8 12 3 7 8"/>
                   <line x1="12" y1="3" x2="12" y2="15"/>
@@ -1257,12 +1259,12 @@
             <!-- Uploaded File Status Chip -->
             <div id="cvUploadedFileChip" class="cv-file-chip" style="display: none;">
               <span id="cvUploadedFileName" class="cv-file-chip-name"></span>
-              <button type="button" id="btnClearUploadedCv" class="cv-file-chip-clear" title="Hapus file CV">✕</button>
+              <button type="button" id="btnClearUploadedCv" class="cv-file-chip-clear" aria-label="Hapus file CV" title="Hapus file CV">✕</button>
             </div>
 
             <!-- Collapsible Raw Text Paste Area -->
             <div id="rawCvParseWrap" class="raw-cv-parse-wrap" style="display: none;">
-              <textarea id="rawCvParseText" rows="3" data-i18n-ph="phPasteCvText" placeholder="Tempel (paste) teks CV/Resume kandidat di sini (Nama, Email, Telepon, Tanggal Lahir, Pendidikan, Pengalaman, Keahlian) lalu klik Parse & Auto-Fill..."></textarea>
+              <textarea id="rawCvParseText" rows="3" aria-label="Paste raw CV text" data-i18n-ph="phPasteCvText" placeholder="Tempel (paste) teks CV/Resume kandidat di sini (Nama, Email, Telepon, Tanggal Lahir, Pendidikan, Pengalaman, Keahlian) lalu klik Parse & Auto-Fill..."></textarea>
               <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
                 <button type="button" id="btnRunCvParser" class="btn-solid" style="height: 26px; font-size: 11.5px; padding: 0 12px;" data-i18n="btnParseCvText">Parse & Auto-Fill Teks</button>
               </div>
@@ -1654,7 +1656,7 @@
         <div id="offerLetterPaper" class="offer-letter-paper"></div>
         <!-- E-Signature & Start Date Acceptance Bar (Fase 5B / Code 31) -->
         <div style="margin-top: 16px; padding: 14px; background: var(--bg-subtle); border: 1px solid var(--border-base); border-radius: 6px;">
-          <h4 style="font-size: 12.5px; font-weight: 700; margin-bottom: 10px;">Digital E-Signature & Official Start Date (Required for Code 31 Acceptance)</h4>
+          <h3 style="font-size: 12.5px; font-weight: 700; margin-bottom: 10px;">Digital E-Signature & Official Start Date (Required for Code 31 Acceptance)</h3>
           <div class="form-grid">
             <div class="form-field">
               <label for="offerStartDateInput">Confirmed Joining / Start Date *</label>
@@ -1934,7 +1936,7 @@
       <div class="custom-prompt-header">
         <div id="customPromptIcon" class="custom-prompt-icon danger" aria-hidden="true"></div>
         <div class="custom-prompt-content">
-          <h3 id="customPromptTitle" class="custom-prompt-title" data-i18n="confirmAction">Konfirmasi Tindakan</h3>
+          <h2 id="customPromptTitle" class="custom-prompt-title" data-i18n="confirmAction">Konfirmasi Tindakan</h2>
           <p id="customPromptMessage" class="custom-prompt-message">Pesan konfirmasi...</p>
           <div id="customPromptFields" class="custom-prompt-fields" style="display: none;"></div>
         </div>
@@ -1965,9 +1967,9 @@
   <datalist id="masterPositionsDatalist"></datalist>
 
   <!-- Client-Side PDF & DOCX Text Extraction Libraries -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
-  <script src="./js/data.js?v=20261219b"></script>
-  <script src="./js/app.js?v=20261219b"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" integrity="sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz" crossorigin="anonymous" defer></script>
+  <script src="./js/data.js?v=20261219b" defer></script>
+  <script src="./js/app.js?v=20261219b" defer></script>
 </body>
 </html>

@@ -25,10 +25,17 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Stage public web assets
+        run: |
+          mkdir -p _site/docs
+          cp index.html tutorial.html _site/
+          cp -r src _site/
+          cp docs/PRD.md _site/docs/
+          rm -f _site/src/.gitkeep
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: '_site'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
