@@ -1373,6 +1373,21 @@ function bindGlobalEvents() {
 /**
  * OPEN ADD CANDIDATE MODAL & DEMO DATA HELPERS (Top-level scope)
  */
+function formatEducationLabel(education, educationStatus = "graduated") {
+  const key = String(education || "").trim().toLowerCase();
+  const labelMap = {
+    diploma: t("optDiploma") || "Diploma (D3 / D4)",
+    undergraduate: t("optUndergraduate") || "Sarjana (S1)",
+    master: t("optMaster") || "Magister (S2)",
+    doctorate: t("optDoctorate") || "Doktor (S3)"
+  };
+  const base = labelMap[key] || education || "-";
+  if (educationStatus === "in_progress" && base !== "-") {
+    return `${base} • On Progress`;
+  }
+  return base;
+}
+
 function openAddCandidateModal() {
   if (activeUser && activeUser.role === "client") {
     showAlertDialog({
@@ -1383,7 +1398,7 @@ function openAddCandidateModal() {
     return;
   }
   document.getElementById("formAddCandidate")?.reset();
-  populateCompanyAndPositionSelects("addCompanySelect", "addPositionSelect");
+  populateCompanyAndPositionSelects("addCompanySelect", "addPositionSelect", { allowEmptyCompany: true });
   resetCvUploadUi("add");
   document.getElementById("addCandidateModal")?.showModal();
 }
@@ -1994,7 +2009,7 @@ function buildCandidateRowHtml(c, activeCols) {
       case "age":
         return `<td data-value="${calculatedAge}">${calculatedAge}</td>`;
       case "education":
-        return `<td class="cell-wrap">${escapeHtml(c.education || "")}</td>`;
+        return `<td class="cell-wrap">${escapeHtml(formatEducationLabel(c.education, c.educationStatus))}</td>`;
       case "language":
         return `<td class="cell-wrap">${escapeHtml(c.language || "")}</td>`;
       case "yearsOfService":
@@ -2187,7 +2202,7 @@ function openCandidateProfileModal(candidateId, activeTab = "overview", selected
         </div>
         <div class="form-field">
           <label>${t("fldEducation")}</label>
-          <div>${escapeHtml(c.education || "-")}</div>
+          <div>${escapeHtml(formatEducationLabel(c.education, c.educationStatus))}</div>
         </div>
         <div class="form-field">
           <label>${t("fldYearsService")}</label>
@@ -3290,6 +3305,7 @@ async function handleAddCandidateSubmit(e) {
   const gender = document.getElementById("addGender")?.value || "Male";
   const birthDate = document.getElementById("addBirthDate")?.value || "";
   const education = document.getElementById("addEducation")?.value || "undergraduate";
+  const educationStatus = document.getElementById("addEducationStatus")?.value || "graduated";
   const language = document.getElementById("addLanguage")?.value.trim() || "Indonesian, English";
   const yearsRaw = document.getElementById("addYears")?.value;
   const yearsOfService = yearsRaw === "" || yearsRaw === undefined ? 0 : parseFloat(yearsRaw);
@@ -3373,6 +3389,7 @@ async function handleAddCandidateSubmit(e) {
     gender,
     birthDate,
     education,
+    educationStatus,
     language,
     yearsOfService,
     recommendedPosition: position || "",
@@ -4735,7 +4752,7 @@ function runDemoScenario(index) {
     }
     case 11: {
       // Scenario 11: Smart Heuristic CV Parser & Auto-Fill (Fase 4D)
-      populateCompanyAndPositionSelects("addCompanySelect", "addPositionSelect");
+      populateCompanyAndPositionSelects("addCompanySelect", "addPositionSelect", { allowEmptyCompany: true });
       document.getElementById("addCandidateModal")?.showModal();
       setTimeout(() => {
         const rawBox = document.getElementById("rawCvParseText");
@@ -4940,12 +4957,16 @@ function renderMasterDataLists() {
   }
 }
 
-function populateCompanyAndPositionSelects(compId, posId) {
+function populateCompanyAndPositionSelects(compId, posId, { allowEmptyCompany = false } = {}) {
   const compSelect = document.getElementById(compId);
   const posSelect = document.getElementById(posId);
 
   if (compSelect) {
-    compSelect.innerHTML = masterCompanies.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    const emptyOpt = allowEmptyCompany
+      ? `<option value="">${escapeHtml(t("optCompanyEmpty") || "-- Opsional / Kosongkan --")}</option>`
+      : "";
+    compSelect.innerHTML = emptyOpt + masterCompanies.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    if (allowEmptyCompany) compSelect.value = "";
   }
   if (posSelect) {
     posSelect.innerHTML = masterPositions.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
@@ -6653,6 +6674,7 @@ function parseCvTextToStructuredData(rawText, fileName = "") {
     gender: "",
     birthDate: "",
     education: "",
+    educationStatus: "graduated",
     years: undefined,
     language: "",
     position: "",
@@ -6762,10 +6784,13 @@ function parseCvTextToStructuredData(rawText, fileName = "") {
     if (cityMatch) extracted.domicile = cityMatch[1];
   }
 
-  // 7. Education Level & History (scoped to Education section first, highest degree wins)
+  // 7. Education Level, Status & History (scoped to Education section first, highest degree wins)
   const eduScope = eduText || normalized;
   const detectEduLevel = (scope) => {
-    if (/\b(?:master|magister|s2|s-2|m\.kom|m\.sc|m\.t|m\.m|mba|m\.eng|pascasarjana|phd|ph\.d|doctorate|doktor|s3)\b/i.test(scope)) {
+    if (/\b(?:phd|ph\.d|doctorate|doktor|s3|s-3|dr\.)\b/i.test(scope)) {
+      return "doctorate";
+    }
+    if (/\b(?:master|magister|s2|s-2|m\.kom|m\.sc|m\.t|m\.m|mba|m\.eng|pascasarjana)\b/i.test(scope)) {
       return "master";
     }
     if (/\b(?:undergraduate|bachelor(?:'s)?|sarjana|s1|s-1|s\.kom|s\.t|s\.e|s\.h|s\.psi|s\.sos|b\.sc|b\.eng|b\.a|b\.comp)\b/i.test(scope)) {
@@ -6781,20 +6806,31 @@ function parseCvTextToStructuredData(rawText, fileName = "") {
   };
   extracted.education = detectEduLevel(eduScope) || detectEduLevel(normalized);
 
+  // Detect whether the highest/latest education is still On Progress (e.g. "Present", "Sekarang", "On Progress", "Expected")
+  const eduDateRanges = extractCvDateRanges(eduScope);
+  const eduHasPresentRange = eduDateRanges.some(r => r.isPresent);
+  const eduHasOngoingKeyword = /\b(?:on\s*progress|in\s*progress|ongoing|sedang\s*berjalan|sedang\s*menempuh|expected|kandidat\s*(?:magister|doktor)|master\s*candidate|phd\s*candidate|semester\s*\d+)\b/i.test(eduScope);
+  extracted.educationStatus = (eduHasPresentRange || eduHasOngoingKeyword) ? "in_progress" : "graduated";
+
   const prefixUniMatch = eduScope.match(/\b((?:Universitas|Institut|Politeknik|Sekolah\s+Tinggi|University\s+of|Institute\s+of)\s+[A-Za-z0-9 &.'-]{2,55})/i);
   const suffixUniMatch = eduScope.match(/\b([A-Za-z][A-Za-z0-9 &.'-]{1,45}\s+(?:University|Institute|College|Polytechnic))\b/i);
   const rawInstitution = (suffixUniMatch ? suffixUniMatch[1] : (prefixUniMatch ? prefixUniMatch[1] : ""))
     .split(/\s*[|•]\s*/)[0]
     .replace(/\s+(?:Jan|Feb|Mar|Apr|May|Mei|Jun|Jul|Aug|Sep|Oct|Okt|Nov|Dec|Des)\b.*$/i, "")
     .trim();
-  const eduDateRanges = extractCvDateRanges(eduScope);
-  const eduDegreeLine = sections.education.find(l => /\b(?:bachelor|master|magister|sarjana|diploma|s1|s2|d3|d4|computer\s*science|informatika|sistem\s*informasi|engineering|teknik|manajemen|ekonomi|akuntansi)\b/i.test(l));
+  const eduDegreeLine = sections.education.find(l => /\b(?:bachelor|master|magister|doctorate|doktor|phd|sarjana|diploma|s1|s2|s3|d3|d4|computer\s*science|informatika|sistem\s*informasi|engineering|teknik|manajemen|ekonomi|akuntansi)\b/i.test(l));
   if (rawInstitution || extracted.education) {
-    const defaultDeg = extracted.education === "master" ? "Master (S2)" : extracted.education === "diploma" ? "Diploma (D3/D4)" : "Bachelor (S1)";
+    const defaultDeg = extracted.education === "doctorate"
+      ? "Doktor (S3)"
+      : extracted.education === "master"
+        ? "Magister (S2)"
+        : extracted.education === "diploma"
+          ? "Diploma (D3/D4)"
+          : "Sarjana (S1)";
     extracted.educationHistory.push({
       degree: eduDegreeLine && eduDegreeLine.length <= 75 ? eduDegreeLine.trim() : defaultDeg,
       institution: rawInstitution || "University / Higher Education",
-      year: eduDateRanges.length > 0 ? eduDateRanges[0].raw : ((eduScope.match(/\b(200\d|201\d|202\d)\b/) || [])[1] || "Graduated")
+      year: eduDateRanges.length > 0 ? eduDateRanges[0].raw : ((eduScope.match(/\b(200\d|201\d|202\d)\b/) || [])[1] || (extracted.educationStatus === "in_progress" ? "On Progress" : "Graduated"))
     });
   }
 
@@ -7116,6 +7152,7 @@ function autoFillAddCandidateForm(extracted, sourceLabel = "CV") {
   resetIfMissing("addEmail", Boolean(extracted.email), "");
   resetIfMissing("addPhone", Boolean(extracted.phone), "");
   resetIfMissing("addSummary", Boolean(extracted.summary), "");
+  resetIfMissing("addCompanySelect", Boolean(extracted.company), "");
 
   const fillField = (id, val, isSelect = false) => {
     if (val === undefined || val === null || val === "") return;
@@ -7139,6 +7176,7 @@ function autoFillAddCandidateForm(extracted, sourceLabel = "CV") {
   fillField("addGender", extracted.gender);
   fillField("addBirthDate", extracted.birthDate);
   fillField("addEducation", extracted.education);
+  if (extracted.education) fillField("addEducationStatus", extracted.educationStatus || "graduated");
   if (extracted.years !== undefined) fillField("addYears", extracted.years);
   fillField("addLanguage", extracted.language);
   if (extracted.position) fillField("addPositionSelect", extracted.position, true);
@@ -7150,7 +7188,6 @@ function autoFillAddCandidateForm(extracted, sourceLabel = "CV") {
   const missingLabels = [];
   if (!extracted.gender) missingLabels.push("Jenis Kelamin");
   if (!extracted.birthDate) missingLabels.push("Tanggal Lahir");
-  if (!extracted.company) missingLabels.push("Perusahaan Tujuan");
   if (!extracted.email) missingLabels.push("Email");
   if (!extracted.phone) missingLabels.push("No. HP");
 
@@ -7165,7 +7202,7 @@ function autoFillAddCandidateForm(extracted, sourceLabel = "CV") {
     if (extracted.phone) badges.push(`<span class="parse-extracted-badge">HP: ${escapeHtml(extracted.phone)}</span>`);
     if (extracted.gender) badges.push(`<span class="parse-extracted-badge">Gender: ${escapeHtml(extracted.gender)}</span>`);
     if (extracted.birthDate) badges.push(`<span class="parse-extracted-badge">Lahir: ${escapeHtml(extracted.birthDate)}</span>`);
-    if (extracted.education) badges.push(`<span class="parse-extracted-badge">Pendidikan: ${escapeHtml(extracted.education)}</span>`);
+    if (extracted.education) badges.push(`<span class="parse-extracted-badge">Pendidikan: ${escapeHtml(formatEducationLabel(extracted.education, extracted.educationStatus))}</span>`);
     if (extracted.years !== undefined) badges.push(`<span class="parse-extracted-badge">Exp: ${extracted.years} thn</span>`);
     if (extracted.language) badges.push(`<span class="parse-extracted-badge">Bahasa: ${escapeHtml(extracted.language)}</span>`);
     if (extracted.position) badges.push(`<span class="parse-extracted-badge">Posisi: ${escapeHtml(extracted.position)}</span>`);

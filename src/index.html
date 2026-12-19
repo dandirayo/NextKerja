@@ -416,9 +416,10 @@
             <label for="advEducation" data-i18n="lblEducation">Education</label>
             <select id="advEducation" class="ctrl-select">
               <option value="all" data-i18n="optAll">All</option>
-              <option value="undergraduate" data-i18n="optUndergraduate">undergraduate</option>
-              <option value="master" data-i18n="optMaster">master</option>
-              <option value="diploma" data-i18n="optDiploma">diploma</option>
+              <option value="diploma" data-i18n="optDiploma">Diploma (D3 / D4)</option>
+              <option value="undergraduate" data-i18n="optUndergraduate">Sarjana (S1)</option>
+              <option value="master" data-i18n="optMaster">Magister (S2)</option>
+              <option value="doctorate" data-i18n="optDoctorate">Doktor (S3)</option>
             </select>
           </div>
           <div class="adv-field">
@@ -1293,9 +1294,17 @@
           <div class="form-field">
             <label for="addEducation" data-i18n="fldEducation">Education</label>
             <select id="addEducation">
-              <option value="undergraduate" data-i18n="optUndergraduate">undergraduate</option>
-              <option value="master" data-i18n="optMaster">master</option>
-              <option value="diploma" data-i18n="optDiploma">diploma</option>
+              <option value="diploma" data-i18n="optDiploma">Diploma (D3 / D4)</option>
+              <option value="undergraduate" data-i18n="optUndergraduate" selected>Sarjana (S1)</option>
+              <option value="master" data-i18n="optMaster">Magister (S2)</option>
+              <option value="doctorate" data-i18n="optDoctorate">Doktor (S3)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="addEducationStatus" data-i18n="fldEducationStatus">Education Status</label>
+            <select id="addEducationStatus">
+              <option value="graduated" data-i18n="optEduGraduated" selected>Lulus (Graduated)</option>
+              <option value="in_progress" data-i18n="optEduInProgress">Sedang Berjalan (On Progress)</option>
             </select>
           </div>
           <div class="form-field">
@@ -1714,9 +1723,10 @@
           <div class="form-field">
             <label for="applyEducation" data-i18n="fldEducation">Education</label>
             <select id="applyEducation" class="ctrl-select">
-              <option value="undergraduate">undergraduate</option>
-              <option value="master">master</option>
-              <option value="diploma">diploma</option>
+              <option value="diploma" data-i18n="optDiploma">Diploma (D3 / D4)</option>
+              <option value="undergraduate" data-i18n="optUndergraduate" selected>Sarjana (S1)</option>
+              <option value="master" data-i18n="optMaster">Magister (S2)</option>
+              <option value="doctorate" data-i18n="optDoctorate">Doktor (S3)</option>
             </select>
           </div>
           <div class="form-field">
@@ -1957,7 +1967,7 @@
   <!-- Client-Side PDF & DOCX Text Extraction Libraries -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
-  <script src="./js/data.js?v=20261210b"></script>
-  <script src="./js/app.js?v=20261219a"></script>
+  <script src="./js/data.js?v=20261219b"></script>
+  <script src="./js/app.js?v=20261219b"></script>
 </body>
 </html>

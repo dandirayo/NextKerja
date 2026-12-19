@@ -224,14 +224,14 @@ Fungsi `extractTextFromCvFile(file)`, `parseCvTextToStructuredData(rawText, file
 2. **Pemisahan Seksi Otomatis (`splitCvIntoSections`)**: Memisahkan teks CV ke dalam blok `header`, `summary`, `education`, `experience`, `courses`, `skills`, `languages`, dan `projects` agar tanggal pendidikan/kursus tidak mencemari masa kerja dan kata insidental pada deskripsi kerja tidak membajak posisi kandidat.
 3. **Prioritas Deteksi Posisi**: Mengutamakan label eksplisit (`Posisi`/`Target Position`/`Role`), diikuti *headline* di bawah nama kandidat, lalu posisi terbaru pada `workHistory`, pencocokan `masterPositions`, dan terakhir skor berbobot kata kunci (*weighted keyword scoring*).
 4. **Kalkulasi Masa Kerja & Riwayat Kerja Akurat**: Mendukung rentang `Bulan YYYY - Bulan YYYY` (ID/EN) maupun `YYYY - Present/Sekarang`, menggabungkan interval tumpang tindih (`computeUniqueExperienceFromRanges`), serta mengekstrak daftar `workHistory` lengkap beserta deskripsi tanggung jawab.
-5. **Pendidikan, Bahasa, Keahlian & Ringkasan**:
-   - Institusi pendidikan mendukung pola prefiks (`Universitas ...`, `Institut ...`) maupun sufiks (`... University`, `... Institute`), dengan prioritas jenjang tertinggi pada seksi pendidikan (`master` > `undergraduate` > `diploma`).
+5. **Pendidikan (D3/D4, S1, S2, S3 + Status), Bahasa, Keahlian & Ringkasan**:
+   - Jenjang pendidikan mendukung `Diploma (D3 / D4)`, `Sarjana (S1)`, `Magister (S2)`, dan `Doktor (S3)` dengan deteksi status `Lulus (Graduated)` vs `Sedang Berjalan (On Progress)` (mis. S1 lulus, S2 sedang berjalan) serta format institusi prefiks (`Universitas ...`, `Institut ...`) maupun sufiks (`... University`, `... Institute`).
    - Deteksi bahasa mencakup kata kunci eksplisit, sertifikasi (`TOEFL`, `IELTS`, `TOEIC`, `LIA`, `HSK`, `JLPT`, `TOPIK`), dan inferensi bahasa prosa CV.
    - Pencocokan skill aman terhadap karakter simbol (`C#`, `C++`, `UI/UX`, `.NET`, `Node.js`) ditambah pembacaan langsung daftar di seksi `Skills`/`Tools`.
    - Ringkasan profesional menangkap blok `Summary/Profile` maupun paragraf pembuka tanpa judul di bawah kontak.
-6. **Reset Bersih & Transparansi Kolom Kosong**:
-   - `#formAddCandidate` di-reset penuh saat modal dibuka (`openAddCandidateModal`) dan kolom yang tidak ditemukan pada CV (seperti Tanggal Lahir atau Jenis Kelamin yang tidak tercantum) dikosongkan alih-alih mempertahankan nilai *hardcoded* lama (`1999-01-01`).
-   - Lencana ringkasan (`#cvParseExtractedPills`) menampilkan seluruh data yang berhasil diekstrak sekaligus catatan eksplisit untuk kolom yang tidak ada di CV agar konsultan tahu bagian mana yang perlu diisi manual.
+6. **Reset Bersih, Perusahaan Tujuan Opsional & Transparansi Kolom Kosong**:
+   - `#formAddCandidate` di-reset penuh saat modal dibuka (`openAddCandidateModal`); kolom `Perusahaan Tujuan` (`#addCompanySelect`) default kosong (*opsional*) saat unggah CV agar tidak otomatis memilih klien pertama kecuali disebutkan eksplisit di CV.
+   - Kolom yang tidak tercantum di CV (seperti Tanggal Lahir atau Jenis Kelamin) dibiarkan kosong alih-alih memakai nilai *hardcoded* lama, dan lencana ringkasan (`#cvParseExtractedPills`) menampilkan daftar kolom yang perlu diisi manual.
 
 ---
 
