@@ -218,6 +218,21 @@ Fungsi `isSupportedCvFile(fileName)` membatasi unggahan resume hanya ke ekstensi
 - Ekstensi diizinkan: `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, `.rtf`.
 - Berkas yang tidak valid atau berpotensi berbahaya (seperti `.exe`, `.bat`, `.js`) ditolak secara instan dengan notifikasi peringatan.
 
+### Mesin Ekstraksi & Auto-Fill CV Berbasis Seksi (*Section-Aware CV Parser*)
+Fungsi `extractTextFromCvFile(file)`, `parseCvTextToStructuredData(rawText, fileName)`, dan `autoFillAddCandidateForm(extracted, sourceLabel)` mendukung tata letak CV ATS maupun kreatif berbahasa Indonesia, Inggris, dan Mandarin:
+1. **Rekonstruksi Baris PDF Presisi**: Pengelompokan koordinat vertikal berbasis toleransi (`≤ 3.5px`) dan penghitungan jarak horizontal antar token teks untuk mencegah kata, email, atau tanggal terpotong saat membaca `.pdf` melalui `pdf.js`.
+2. **Pemisahan Seksi Otomatis (`splitCvIntoSections`)**: Memisahkan teks CV ke dalam blok `header`, `summary`, `education`, `experience`, `courses`, `skills`, `languages`, dan `projects` agar tanggal pendidikan/kursus tidak mencemari masa kerja dan kata insidental pada deskripsi kerja tidak membajak posisi kandidat.
+3. **Prioritas Deteksi Posisi**: Mengutamakan label eksplisit (`Posisi`/`Target Position`/`Role`), diikuti *headline* di bawah nama kandidat, lalu posisi terbaru pada `workHistory`, pencocokan `masterPositions`, dan terakhir skor berbobot kata kunci (*weighted keyword scoring*).
+4. **Kalkulasi Masa Kerja & Riwayat Kerja Akurat**: Mendukung rentang `Bulan YYYY - Bulan YYYY` (ID/EN) maupun `YYYY - Present/Sekarang`, menggabungkan interval tumpang tindih (`computeUniqueExperienceFromRanges`), serta mengekstrak daftar `workHistory` lengkap beserta deskripsi tanggung jawab.
+5. **Pendidikan, Bahasa, Keahlian & Ringkasan**:
+   - Institusi pendidikan mendukung pola prefiks (`Universitas ...`, `Institut ...`) maupun sufiks (`... University`, `... Institute`), dengan prioritas jenjang tertinggi pada seksi pendidikan (`master` > `undergraduate` > `diploma`).
+   - Deteksi bahasa mencakup kata kunci eksplisit, sertifikasi (`TOEFL`, `IELTS`, `TOEIC`, `LIA`, `HSK`, `JLPT`, `TOPIK`), dan inferensi bahasa prosa CV.
+   - Pencocokan skill aman terhadap karakter simbol (`C#`, `C++`, `UI/UX`, `.NET`, `Node.js`) ditambah pembacaan langsung daftar di seksi `Skills`/`Tools`.
+   - Ringkasan profesional menangkap blok `Summary/Profile` maupun paragraf pembuka tanpa judul di bawah kontak.
+6. **Reset Bersih & Transparansi Kolom Kosong**:
+   - `#formAddCandidate` di-reset penuh saat modal dibuka (`openAddCandidateModal`) dan kolom yang tidak ditemukan pada CV (seperti Tanggal Lahir atau Jenis Kelamin yang tidak tercantum) dikosongkan alih-alih mempertahankan nilai *hardcoded* lama (`1999-01-01`).
+   - Lencana ringkasan (`#cvParseExtractedPills`) menampilkan seluruh data yang berhasil diekstrak sekaligus catatan eksplisit untuk kolom yang tidak ada di CV agar konsultan tahu bagian mana yang perlu diisi manual.
+
 ---
 
 ## 8. Persistensi Status, URL Deep-Linking & Transisi Tampilan

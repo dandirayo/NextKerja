@@ -30,7 +30,9 @@ Sistem manajemen rekrutmen konsultan dan pustaka resume (*Applicant Tracking Sys
    - **`Schedule Interview`**: Penjadwalan interview terintegrasi dengan ekspor kalender `.ics`.
    - **`Offer Letter Generator`**: Pembuatan surat penawaran kerja resmi dengan e-signature digital.
    - **`Outreach Generator`**: Template pesan instan ke WhatsApp (`wa.me`) dan Email (`mailto:`).
-9. **Ikonografi Vektor Bersih (Non-AI Look)**:
+9. **Smart CV Upload & Section-Aware Auto-Fill (`.PDF`, `.DOCX`, `.TXT`)**:
+   - Ekstraksi teks sisi klien (*offline-capable*) dengan pemisahan seksi otomatis (*Header, Summary, Education, Work Experience, Skills, Languages*) untuk mengisi formulir kandidat dan riwayat kerja/pendidikan secara akurat, lengkap dengan indikator transparan untuk kolom yang tidak tercantum di CV.
+10. **Ikonografi Vektor Bersih (Non-AI Look)**:
    - Seluruh antarmuka menggunakan ikon garis tipis **Inline SVG** standar aplikasi B2B enterprise tanpa penggunaan emoji dekoratif.
 
 ---

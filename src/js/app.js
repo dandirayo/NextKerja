@@ -1382,6 +1382,7 @@ function openAddCandidateModal() {
     });
     return;
   }
+  document.getElementById("formAddCandidate")?.reset();
   populateCompanyAndPositionSelects("addCompanySelect", "addPositionSelect");
   resetCvUploadUi("add");
   document.getElementById("addCandidateModal")?.showModal();
@@ -3287,7 +3288,7 @@ async function handleAddCandidateSubmit(e) {
   const name = document.getElementById("addName")?.value.trim();
   const nationality = document.getElementById("addNationality")?.value.trim() || "Indonesia";
   const gender = document.getElementById("addGender")?.value || "Male";
-  const birthDate = document.getElementById("addBirthDate")?.value || "1998-01-01";
+  const birthDate = document.getElementById("addBirthDate")?.value || "";
   const education = document.getElementById("addEducation")?.value || "undergraduate";
   const language = document.getElementById("addLanguage")?.value.trim() || "Indonesian, English";
   const yearsRaw = document.getElementById("addYears")?.value;
@@ -6384,17 +6385,36 @@ async function extractTextFromCvFile(file) {
         for (let p = 1; p <= pdfDoc.numPages; p++) {
           const page = await pdfDoc.getPage(p);
           const content = await page.getTextContent();
-          const lineMap = new Map();
+          const lineGroups = [];
           for (const item of content.items) {
             if (!item.str) continue;
-            const y = Math.round((item.transform?.[5] || 0) / 4) * 4;
-            if (!lineMap.has(y)) lineMap.set(y, []);
-            lineMap.get(y).push({ x: item.transform?.[4] || 0, str: item.str });
+            const y = item.transform?.[5] || 0;
+            const x = item.transform?.[4] || 0;
+            const w = item.width || 0;
+            let group = lineGroups.find(g => Math.abs(g.y - y) <= 3.5);
+            if (!group) {
+              group = { y, items: [] };
+              lineGroups.push(group);
+            }
+            group.items.push({ x, w, str: item.str });
           }
-          const sortedYs = Array.from(lineMap.keys()).sort((a, b) => b - a);
-          const pageLines = sortedYs.map(y =>
-            lineMap.get(y).sort((a, b) => a.x - b.x).map(i => i.str).join(" ").replace(/\s{2,}/g, " ").trim()
-          ).filter(Boolean);
+          lineGroups.sort((a, b) => b.y - a.y);
+          const pageLines = lineGroups.map(group => {
+            const sorted = group.items.sort((a, b) => a.x - b.x);
+            let lineStr = "";
+            for (let idx = 0; idx < sorted.length; idx++) {
+              const cur = sorted[idx];
+              if (idx === 0) {
+                lineStr = cur.str;
+              } else {
+                const prev = sorted[idx - 1];
+                const gap = cur.x - (prev.x + prev.w);
+                const needsSpace = gap > 1.8 && !lineStr.endsWith(" ") && !cur.str.startsWith(" ");
+                lineStr += (needsSpace ? " " : "") + cur.str;
+              }
+            }
+            return lineStr.replace(/\s{2,}/g, " ").trim();
+          }).filter(Boolean);
           pageTexts.push(pageLines.join("\n"));
         }
         const combined = pageTexts.join("\n\n").trim();
@@ -6456,9 +6476,177 @@ function parseFlexibleBirthDate(rawStr) {
   return "";
 }
 
-/** Smart Multi-Field CV Parser Engine supporting Indonesian, English & Mandarin patterns */
+/** Helper: convert ALL-CAPS person names to clean Title Case while preserving mixed-case names */
+function normalizePersonNameCase(rawName) {
+  const cleaned = String(rawName || "").replace(/\s{2,}/g, " ").trim();
+  if (!cleaned) return "";
+  const letters = cleaned.replace(/[^A-Za-z\u00C0-\u024F]/g, "");
+  if (letters.length >= 3 && letters === letters.toUpperCase()) {
+    return cleaned
+      .toLowerCase()
+      .replace(/(^|[\s\-'.])([a-z\u00E0-\u00FF])/g, (_, sep, ch) => sep + ch.toUpperCase());
+  }
+  return cleaned;
+}
+
+/** Helper: parse month name (EN/ID) to 0-based month index (0..11), or -1 if unknown */
+function parseCvMonthIndex(token) {
+  if (!token) return -1;
+  const key = token.toLowerCase().replace(/\.$/, "");
+  const map = {
+    jan: 0, januari: 0, january: 0,
+    feb: 1, februari: 1, february: 1,
+    mar: 2, maret: 2, march: 2,
+    apr: 3, april: 3,
+    may: 4, mei: 4,
+    jun: 5, juni: 5, june: 5,
+    jul: 6, juli: 6, july: 6,
+    aug: 7, agt: 7, agu: 7, agst: 7, agustus: 7, august: 7,
+    sep: 8, sept: 8, september: 8,
+    oct: 9, okt: 9, oktober: 9, october: 9,
+    nov: 10, nop: 10, november: 10,
+    dec: 11, des: 11, desember: 11, december: 11
+  };
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : -1;
+}
+
+/** Helper: extract Month-Year and Year-Year date ranges from a block of CV text */
+function extractCvDateRanges(text) {
+  const ranges = [];
+  if (!text) return ranges;
+  const now = new Date();
+  const nowMonthIdx = now.getFullYear() * 12 + now.getMonth();
+  const monthPat = "(?:Jan(?:uari|uary)?|Feb(?:ruari|ruary)?|Mar(?:et|ch)?|Apr(?:il)?|May|Mei|Jun(?:i|e)?|Jul(?:i|y)?|Aug(?:ust)?|Ag(?:t|u|st|ustus)|Sep(?:t|tember)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Nop|Dec(?:ember)?|Des(?:ember)?)\\.?";
+  const sepPat = "\\s*(?:-|–|—|to|s\\/d|sampai|hingga)\\s*";
+  const presentPat = "(?:Present|Sekarang|Now|Current|Saat\\s*ini|Ongoing|Active)";
+
+  // 1. Month YYYY - Month YYYY | Present
+  const monthYearRegex = new RegExp(
+    `\\b(${monthPat})\\s+(19[89]\\d|20[0-3]\\d)${sepPat}(?:(${monthPat})\\s+(19[89]\\d|20[0-3]\\d)|(${presentPat}))\\b`,
+    "gi"
+  );
+  const consumedSpans = [];
+  for (const m of text.matchAll(monthYearRegex)) {
+    const sM = parseCvMonthIndex(m[1]);
+    const sY = parseInt(m[2], 10);
+    const isPresent = Boolean(m[5]);
+    const eM = isPresent ? now.getMonth() : parseCvMonthIndex(m[3]);
+    const eY = isPresent ? now.getFullYear() : parseInt(m[4], 10);
+    if (sM >= 0 && eM >= 0) {
+      const startIdx = sY * 12 + sM;
+      const endIdx = Math.min(nowMonthIdx, eY * 12 + eM);
+      if (endIdx >= startIdx) {
+        ranges.push({ startIdx, endIdx, startYear: sY, endYear: eY, isPresent, raw: m[0].trim() });
+        consumedSpans.push([m.index, m.index + m[0].length]);
+      }
+    }
+  }
+
+  // 2. Plain YYYY - YYYY | Present (skipping spans already captured by Month YYYY)
+  const yearOnlyRegex = new RegExp(
+    `\\b(19[89]\\d|20[0-3]\\d)${sepPat}(19[89]\\d|20[0-3]\\d|${presentPat})\\b`,
+    "gi"
+  );
+  for (const m of text.matchAll(yearOnlyRegex)) {
+    const overlaps = consumedSpans.some(([a, b]) => m.index >= a && m.index < b);
+    if (overlaps) continue;
+    const sY = parseInt(m[1], 10);
+    const isPresent = !/^\d{4}$/.test(m[2]);
+    const eY = isPresent ? now.getFullYear() : parseInt(m[2], 10);
+    const startIdx = sY * 12;
+    const endIdx = isPresent ? nowMonthIdx : (eY * 12 + 11);
+    if (endIdx >= startIdx) {
+      ranges.push({ startIdx, endIdx, startYear: sY, endYear: eY, isPresent, raw: m[0].trim() });
+    }
+  }
+  return ranges;
+}
+
+/** Helper: merge overlapping month intervals and compute total unique work duration */
+function computeUniqueExperienceFromRanges(ranges) {
+  if (!Array.isArray(ranges) || ranges.length === 0) return { totalMonths: 0, years: undefined };
+  const sorted = ranges
+    .map(r => [r.startIdx, r.endIdx])
+    .sort((a, b) => a[0] - b[0]);
+  const merged = [sorted[0].slice()];
+  for (let i = 1; i < sorted.length; i++) {
+    const [s, e] = sorted[i];
+    const last = merged[merged.length - 1];
+    if (s <= last[1] + 1) {
+      last[1] = Math.max(last[1], e);
+    } else {
+      merged.push([s, e]);
+    }
+  }
+  const totalMonths = merged.reduce((sum, [s, e]) => sum + Math.max(1, (e - s) + 1), 0);
+  const years = totalMonths >= 6 ? Math.min(40, Math.max(1, Math.round(totalMonths / 12))) : 0;
+  return { totalMonths, years };
+}
+
+/** Helper: split normalized CV text into logical sections for accurate field scoping */
+function splitCvIntoSections(normalized) {
+  const sections = {
+    header: [],
+    summary: [],
+    education: [],
+    experience: [],
+    courses: [],
+    skills: [],
+    languages: [],
+    projects: []
+  };
+
+  const sectionMatchers = [
+    { key: "summary", re: /^(?:professional\s*summary|executive\s*summary|career\s*summary|ringkasan\s*profesional|ringkasan|tentang\s*saya|profil\s*singkat|profile|summary|about\s*me|objective|career\s*objective)\s*:?$/i },
+    { key: "education", re: /^(?:education|educational\s*background|academic\s*background|pendidikan|riwayat\s*pendidikan)\s*:?$/i },
+    { key: "experience", re: /^(?:work\s*experience|professional\s*experience|employment\s*history|experience|career\s*history|pengalaman\s*kerja|pengalaman|riwayat\s*pekerjaan|internship\s*experience)\s*:?$/i },
+    { key: "courses", re: /^(?:course\s*(?:and|&)\s*skills|courses?|certifications?|licenses?\s*(?:and|&)\s*certifications?|training|kursus|sertifikasi|pelatihan)\s*:?$/i },
+    { key: "skills", re: /^(?:technical\s*skills?|core\s*skills?|skills?\s*(?:and|&)\s*competencies|skills?|tools?\s*(?:and|&)\s*technolog(?:y|ies)|soft\s*skills?|keahlian|kemampuan|kompetensi)\s*:?$/i },
+    { key: "languages", re: /^(?:languages?|bahasa|kemampuan\s*bahasa)\s*:?$/i },
+    { key: "projects", re: /^(?:projects?|selected\s*projects?|proyek|portfolio|portofolio)\s*:?$/i }
+  ];
+
+  let current = "header";
+  const lines = normalized.split("\n");
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const cleanHeading = trimmed.replace(/^[\u2022●▪▸\-–—*#]+\s*/, "").trim();
+    let matchedSection = null;
+    for (const sm of sectionMatchers) {
+      if (sm.re.test(cleanHeading)) {
+        matchedSection = sm.key;
+        break;
+      }
+    }
+    if (matchedSection) {
+      current = matchedSection;
+      continue;
+    }
+    // Inline section header with trailing content (e.g. "Technical Skills: HTML, CSS, JS" or "Soft Skills: Portfolio:")
+    const inlineSkillMatch = cleanHeading.match(/^(?:technical\s*skills?|core\s*skills?|skills?|tools?\s*(?:and|&)\s*technolog(?:y|ies)|soft\s*skills?|keahlian)\s*:\s*(.+)$/i);
+    if (inlineSkillMatch && !/^(?:portfolio|portofolio)\s*:?$/i.test(inlineSkillMatch[1].trim())) {
+      sections.skills.push(inlineSkillMatch[1].trim());
+      current = "skills";
+      continue;
+    }
+    if (/^soft\s*skills?\s*:\s*portfolio\s*:?$/i.test(cleanHeading)) {
+      current = "skills";
+      continue;
+    }
+    sections[current].push(trimmed);
+  }
+  return sections;
+}
+
+/** Smart Multi-Field CV Parser Engine (Section-Aware, EN/ID/CN ATS & Creative Layouts) */
 function parseCvTextToStructuredData(rawText, fileName = "") {
-  const normalized = String(rawText || "").replace(/\r\n/g, "\n").trim();
+  const normalized = String(rawText || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/[\uF0B7\u2022\u25CF\u25AA\u25B8]/g, "•")
+    .trim();
+
   const extracted = {
     name: "",
     nationality: "",
@@ -6479,60 +6667,74 @@ function parseCvTextToStructuredData(rawText, fileName = "") {
     educationHistory: []
   };
 
-  // 1. Email
-  const emailMatch = normalized.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/);
-  if (emailMatch) extracted.email = emailMatch[0].trim();
+  const sections = splitCvIntoSections(normalized);
+  const headerText = sections.header.join("\n");
+  const eduText = sections.education.join("\n");
+  const expText = sections.experience.join("\n");
+  const skillsText = sections.skills.join("\n");
+  const summarySectionText = sections.summary.join("\n");
+
+  // 1. Email (also tolerate accidental space around @ from PDF extraction)
+  const emailMatch = normalized.match(/\b[A-Za-z0-9._%+-]+\s*@\s*[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/);
+  if (emailMatch) extracted.email = emailMatch[0].replace(/\s+/g, "").trim();
 
   // 2. Phone / WhatsApp
-  const phoneLabelMatch = normalized.match(/(?:WhatsApp|WA|Phone|No\.?\s*HP|Handphone|Telepon|Telp|Mobile|Kontak|Contact)\s*[:\-]\s*([+\d][\d\s.\-()]{7,18})/i);
-  const phoneFallbackMatch = normalized.match(/(?:\+?62|08)[0-9\s.\-()]{8,16}/);
+  const phoneLabelMatch = normalized.match(/(?:WhatsApp|WA|Phone|No\.?\s*HP|Handphone|Telepon|Telp|Mobile|Kontak|Contact)\s*[:\-]\s*([+\d][\d\s.\-()]{7,20})/i);
+  const phoneFallbackMatch = normalized.match(/(?:\+62|62|08)[\d\s.\-()]{7,18}/);
   const rawPhone = phoneLabelMatch ? phoneLabelMatch[1] : (phoneFallbackMatch ? phoneFallbackMatch[0] : "");
   if (rawPhone) {
-    extracted.phone = rawPhone.split(/[\n\r|]/)[0].replace(/\s{2,}/g, " ").trim();
+    extracted.phone = rawPhone.split(/[\n\r|•]/)[0].replace(/\s{2,}/g, " ").trim();
   }
 
   // 3. Name
+  const skipHeaderPattern = /^(curriculum vitae|resume|cv|daftar riwayat hidup|biodata|profile|profil|portofolio|portfolio)$/i;
+  let nameLineIndex = -1;
   const namePrefixMatch = normalized.match(/(?:Nama\s*Lengkap|Full\s*Name|Candidate\s*Name|Nama|Name)\s*[:\-]\s*([^\n\r|•]+)/i);
   if (namePrefixMatch) {
-    extracted.name = namePrefixMatch[1].replace(/\s{2,}/g, " ").trim();
+    extracted.name = normalizePersonNameCase(namePrefixMatch[1]);
   } else {
-    const skipHeaderPattern = /^(curriculum vitae|resume|cv|daftar riwayat hidup|biodata|profile|profil)$/i;
-    const lines = normalized.split("\n")
-      .map(l => l.trim())
-      .filter(l => l.length > 2 && l.length < 65 && !l.includes("@") && !/http|linkedin|github/i.test(l) && !/^\+?\d[\d\s\-()]{6,}$/.test(l) && !skipHeaderPattern.test(l));
-    if (lines.length > 0) {
-      const candidateLine = lines[0].replace(/^(curriculum vitae|resume|cv)\s*[-:]?\s*/i, "").split(/\s*[|•]\s*/)[0].trim();
-      if (candidateLine && !/\d{4}/.test(candidateLine)) {
-        extracted.name = candidateLine;
+    const headerLines = sections.header.length > 0 ? sections.header : normalized.split("\n").map(l => l.trim()).filter(Boolean);
+    for (let i = 0; i < Math.min(headerLines.length, 6); i++) {
+      const l = headerLines[i];
+      if (
+        l.length > 2 && l.length < 60 &&
+        !l.includes("@") &&
+        !/http|linkedin|github|www\./i.test(l) &&
+        !/^\+?\d[\d\s.\-()]{6,}/.test(l) &&
+        !skipHeaderPattern.test(l) &&
+        !/\d{4}/.test(l)
+      ) {
+        const candidateLine = l.replace(/^(curriculum vitae|resume|cv)\s*[-:]?\s*/i, "").split(/\s*[|•]\s*/)[0].trim();
+        if (candidateLine && /^[A-Za-z\u00C0-\u024F\s.',\-]+$/.test(candidateLine) && candidateLine.split(/\s+/).length <= 5) {
+          extracted.name = normalizePersonNameCase(candidateLine);
+          nameLineIndex = i;
+          break;
+        }
       }
     }
   }
   if (!extracted.name && fileName) {
     const cleanBase = fileName.replace(/\.[^.]+$/, "").replace(/\b(cv|resume|lamaran|updated|latest|final)\b/gi, "").replace(/[_\-]+/g, " ").trim();
     if (cleanBase.length >= 3) {
-      extracted.name = cleanBase.replace(/\b\w/g, c => c.toUpperCase());
+      extracted.name = normalizePersonNameCase(cleanBase);
     }
   }
 
-  // 4. Gender
-  const genderMatch = normalized.match(/(?:Jenis\s*Kelamin|Gender|Kelamin|Sex|性别)\s*[:\-]?\s*(Perempuan|Wanita|Female|Woman|女|Laki-laki|Laki|Pria|Male|Man|男)/i)
-    || normalized.match(/\b(Perempuan|Wanita|Female|Laki-laki|Pria|Male)\b/i);
+  // 4. Gender (strictly when explicitly mentioned in CV)
+  const genderMatch = normalized.match(/(?:Jenis\s*Kelamin|Gender|Kelamin|Sex|性别)\s*[:\-]\s*(Perempuan|Wanita|Female|Woman|女|Laki-laki|Laki|Pria|Male|Man|男)/i)
+    || normalized.match(/(?:^|[\s|,•])(Perempuan|Wanita|Laki-laki|Pria)(?=$|[\s|,•])/im);
   if (genderMatch) {
     const gToken = genderMatch[1].toLowerCase();
     extracted.gender = /^(perempuan|wanita|female|woman|女)$/.test(gToken) ? "Female" : "Male";
   }
 
-  // 5. Birth Date / Age
-  const dobLabelMatch = normalized.match(/(?:Tanggal\s*Lahir|Tgl\.?\s*Lahir|Tempat\s*[\/,&]?\s*Tanggal\s*Lahir|TTL|Date\s*of\s*Birth|DOB|Birth\s*Date|Born|出生日期)\s*[:\-]?\s*([^\n\r|]+)/i);
+  // 5. Birth Date / Age (strictly near explicit DOB / TTL / Age labels — no blind date scanning)
+  const dobLabelMatch = normalized.match(/(?:Tanggal\s*Lahir|Tgl\.?\s*Lahir|Tempat\s*[\/,&]?\s*Tanggal\s*Lahir|TTL|Date\s*of\s*Birth|DOB|Birth\s*Date|Born|出生日期)\s*[:\-]\s*([^\n\r|]+)/i);
   if (dobLabelMatch) {
     extracted.birthDate = parseFlexibleBirthDate(dobLabelMatch[1]);
   }
   if (!extracted.birthDate) {
-    extracted.birthDate = parseFlexibleBirthDate(normalized);
-  }
-  if (!extracted.birthDate) {
-    const ageMatch = normalized.match(/(?:Usia|Umur|Age)\s*[:\-]?\s*(\d{2})\s*(?:tahun|thn|years|yrs)?/i)
-      || normalized.match(/\b(\d{2})\s*(?:tahun|years\s*old)\b/i);
+    const ageMatch = normalized.match(/(?:Usia|Umur|Age)\s*[:\-]\s*(\d{2})\s*(?:tahun|thn|years|yrs)?/i);
     if (ageMatch) {
       const ageNum = parseInt(ageMatch[1], 10);
       if (ageNum >= 18 && ageNum <= 65) {
@@ -6548,7 +6750,7 @@ function parseCvTextToStructuredData(rawText, fileName = "") {
     if (/^(wni|indonesia|indonesian)$/i.test(rawNat)) extracted.nationality = "Indonesia";
     else if (/^(china|chinese|tiongkok|prc|中国)$/i.test(rawNat)) extracted.nationality = "China";
     else extracted.nationality = rawNat;
-  } else if (/\b(?:Jakarta|Bandung|Surabaya|Tangerang|Bekasi|Depok|Bogor|Semarang|Yogyakarta|Medan|Cikarang|Karawang|Indonesia)\b/i.test(normalized) || /(?:\+62|08)/.test(normalized)) {
+  } else if (/\b(?:Jakarta|Bandung|Surabaya|Tangerang|Bekasi|Depok|Bogor|Semarang|Yogyakarta|Medan|Cikarang|Karawang|Jabodetabek|Indonesia)\b/i.test(normalized) || /(?:\+62|08)/.test(normalized)) {
     extracted.nationality = "Indonesia";
   }
 
@@ -6556,143 +6758,341 @@ function parseCvTextToStructuredData(rawText, fileName = "") {
   if (domMatch) {
     extracted.domicile = domMatch[1].trim();
   } else {
-    const cityMatch = normalized.match(/\b(Jakarta(?:\s+(?:Selatan|Pusat|Barat|Timur|Utara))?|Bandung|Surabaya|Tangerang(?:\s+Selatan)?|Bekasi|Depok|Bogor|Semarang|Yogyakarta|Medan|Bali|Cikarang|Karawang)\b/i);
+    const cityMatch = normalized.match(/\b(Jakarta(?:\s+(?:Selatan|Pusat|Barat|Timur|Utara))?|Bandung|Surabaya|Tangerang(?:\s+Selatan)?|Bekasi|Depok|Bogor|Semarang|Yogyakarta|Medan|Bali|Cikarang|Karawang|Jabodetabek)\b/i);
     if (cityMatch) extracted.domicile = cityMatch[1];
   }
 
-  // 7. Education Level & History
-  if (/\b(?:master|magister|s2|s-2|m\.kom|m\.sc|m\.t|m\.m|mba|m\.eng|pascasarjana)\b/i.test(normalized)) {
-    extracted.education = "master";
-  } else if (/\b(?:diploma|d3|d-3|d4|d-4|ahli\s*madya|a\.md|associate|politeknik)\b/i.test(normalized)) {
-    extracted.education = "diploma";
-  } else if (/\b(?:undergraduate|bachelor|sarjana|s1|s-1|s\.kom|s\.t|s\.e|s\.h|s\.psi|s\.sos|b\.sc|b\.eng|b\.a|universitas|institut)\b/i.test(normalized)) {
-    extracted.education = "undergraduate";
+  // 7. Education Level & History (scoped to Education section first, highest degree wins)
+  const eduScope = eduText || normalized;
+  const detectEduLevel = (scope) => {
+    if (/\b(?:master|magister|s2|s-2|m\.kom|m\.sc|m\.t|m\.m|mba|m\.eng|pascasarjana|phd|ph\.d|doctorate|doktor|s3)\b/i.test(scope)) {
+      return "master";
+    }
+    if (/\b(?:undergraduate|bachelor(?:'s)?|sarjana|s1|s-1|s\.kom|s\.t|s\.e|s\.h|s\.psi|s\.sos|b\.sc|b\.eng|b\.a|b\.comp)\b/i.test(scope)) {
+      return "undergraduate";
+    }
+    if (/\b(?:diploma|d3|d-3|d4|d-4|ahli\s*madya|a\.md|associate|politeknik)\b/i.test(scope)) {
+      return "diploma";
+    }
+    if (/\b(?:universitas|university|institut|institute)\b/i.test(scope)) {
+      return "undergraduate";
+    }
+    return "";
+  };
+  extracted.education = detectEduLevel(eduScope) || detectEduLevel(normalized);
+
+  const prefixUniMatch = eduScope.match(/\b((?:Universitas|Institut|Politeknik|Sekolah\s+Tinggi|University\s+of|Institute\s+of)\s+[A-Za-z0-9 &.'-]{2,55})/i);
+  const suffixUniMatch = eduScope.match(/\b([A-Za-z][A-Za-z0-9 &.'-]{1,45}\s+(?:University|Institute|College|Polytechnic))\b/i);
+  const rawInstitution = (suffixUniMatch ? suffixUniMatch[1] : (prefixUniMatch ? prefixUniMatch[1] : ""))
+    .split(/\s*[|•]\s*/)[0]
+    .replace(/\s+(?:Jan|Feb|Mar|Apr|May|Mei|Jun|Jul|Aug|Sep|Oct|Okt|Nov|Dec|Des)\b.*$/i, "")
+    .trim();
+  const eduDateRanges = extractCvDateRanges(eduScope);
+  const eduDegreeLine = sections.education.find(l => /\b(?:bachelor|master|magister|sarjana|diploma|s1|s2|d3|d4|computer\s*science|informatika|sistem\s*informasi|engineering|teknik|manajemen|ekonomi|akuntansi)\b/i.test(l));
+  if (rawInstitution || extracted.education) {
+    const defaultDeg = extracted.education === "master" ? "Master (S2)" : extracted.education === "diploma" ? "Diploma (D3/D4)" : "Bachelor (S1)";
+    extracted.educationHistory.push({
+      degree: eduDegreeLine && eduDegreeLine.length <= 75 ? eduDegreeLine.trim() : defaultDeg,
+      institution: rawInstitution || "University / Higher Education",
+      year: eduDateRanges.length > 0 ? eduDateRanges[0].raw : ((eduScope.match(/\b(200\d|201\d|202\d)\b/) || [])[1] || "Graduated")
+    });
   }
 
-  // 8. Years of Service / Experience
-  const expMatch = normalized.match(/(\d+(?:\.\d+)?)\+?\s*(?:tahun|thn|years?|yrs?)\s*(?:of\s*)?(?:pengalaman|kerja|experience|exp)\b/i)
-    || normalized.match(/(?:berpengalaman|pengalaman(?:\s+kerja)?|masa\s+kerja|total\s+experience|work\s+experience|experience)\s*(?:lebih\s+dari|selama|minimal|sekitar|kurang\s+lebih|over|more\s+than|at\s+least|>|:|-)?\s*(\d+(?:\.\d+)?)\+?\s*(?:tahun|thn|years?|yrs?)/i);
-  if (expMatch) {
-    extracted.years = Math.min(40, Math.round(parseFloat(expMatch[1])));
-  } else {
-    const currentYear = new Date().getFullYear();
-    const nonEduText = normalized.split("\n").filter(l => !/\b(?:pend\.|pendidikan|education|universitas|institut|politeknik|university|college|bachelor|sarjana|master|magister|s1|s2|d3|d4|sma|smk)\b/i.test(l)).join("\n");
-    const yearRanges = Array.from(nonEduText.matchAll(/(20[0-2]\d|199\d)\s*(?:-|–|—|to|s\/d|sampai|hingga)\s*(20[0-2]\d|Present|Sekarang|Now|Current|Saat\s*ini)/gi));
-    if (yearRanges.length > 0) {
-      let minStart = currentYear;
-      let maxEnd = 0;
-      for (const yr of yearRanges) {
-        const sY = parseInt(yr[1], 10);
-        const eY = /^\d{4}$/.test(yr[2]) ? parseInt(yr[2], 10) : currentYear;
-        if (sY < minStart) minStart = sY;
-        if (eY > maxEnd) maxEnd = eY;
+  // 8. Structured Work History (supports ATS "Role at Company | City  Month YYYY - Present" & "Role - Company (YYYY - YYYY)")
+  const monthPatStr = "(?:Jan(?:uari|uary)?|Feb(?:ruari|ruary)?|Mar(?:et|ch)?|Apr(?:il)?|May|Mei|Jun(?:i|e)?|Jul(?:i|y)?|Aug(?:ust)?|Ag(?:t|u|st|ustus)|Sep(?:t|tember)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Nop|Dec(?:ember)?|Des(?:ember)?)\\.?";
+  const presentPatStr = "(?:Present|Sekarang|Now|Current|Saat\\s*ini|Ongoing|Active)";
+  const inlineDateRangeRe = new RegExp(
+    `(${monthPatStr}\\s+(?:19[89]\\d|20[0-3]\\d)\\s*(?:-|–|—|to|s\\/d|sampai|hingga)\\s*(?:${monthPatStr}\\s+(?:19[89]\\d|20[0-3]\\d)|${presentPatStr})|(?:19[89]\\d|20[0-3]\\d)\\s*(?:-|–|—|to|s\\/d|sampai|hingga)\\s*(?:19[89]\\d|20[0-3]\\d|${presentPatStr}))`,
+    "i"
+  );
+
+  const expLines = sections.experience.length > 0 ? sections.experience : [];
+  if (expLines.length > 0) {
+    let currentJob = null;
+    for (const line of expLines) {
+      const dateMatch = line.match(inlineDateRangeRe);
+      if (dateMatch && !/^•/.test(line)) {
+        if (currentJob) extracted.workHistory.push(currentJob);
+        const period = dateMatch[1].trim();
+        const beforeDate = line.slice(0, dateMatch.index).replace(/[\s|•\-–—(\[]+$/, "").trim();
+        const leftSegment = beforeDate.split(/\s*\|\s*/)[0].trim();
+        let role = leftSegment;
+        let company = "";
+        const atSplit = leftSegment.match(/^(.+?)\s+(?:at|di|@)\s+(.+)$/i);
+        const dashSplit = !atSplit ? leftSegment.match(/^(.+?)\s+(?:-|–|—)\s+(.+)$/) : null;
+        if (atSplit) {
+          role = atSplit[1].trim();
+          company = atSplit[2].trim();
+        } else if (dashSplit) {
+          role = dashSplit[1].trim();
+          company = dashSplit[2].trim();
+        }
+        const parsedRange = extractCvDateRanges(period)[0] || null;
+        currentJob = {
+          role: role || "Professional Role",
+          company: company || "-",
+          period,
+          desc: "",
+          _bullets: [],
+          _endIdx: parsedRange ? parsedRange.endIdx : 0,
+          _isPresent: parsedRange ? parsedRange.isPresent : false
+        };
+      } else if (currentJob) {
+        if (/^(?:job\s*responsibilities|responsibilities|deskripsi\s*pekerjaan|tanggung\s*jawab)\s*:?$/i.test(line)) continue;
+        if (/^(?:internship|freelance|full[\s-]?time|part[\s-]?time|contract|kontrak|magang)$/i.test(line)) {
+          if (currentJob.period && !currentJob.period.includes(line)) {
+            currentJob.period = `${currentJob.period} (${line})`;
+          }
+          continue;
+        }
+        const cleanBullet = line.replace(/^[•\-–—*]+\s*/, "").trim();
+        if (cleanBullet.length > 10 && currentJob._bullets.length < 3) {
+          currentJob._bullets.push(cleanBullet);
+        }
       }
-      if (maxEnd >= minStart) {
-        extracted.years = Math.max(0, Math.min(40, maxEnd - minStart));
-      }
+    }
+    if (currentJob) extracted.workHistory.push(currentJob);
+  }
+
+  // Fallback for parenthesized single-line work history (e.g. "Senior Backend Engineer - FinTech Unicorn (2021 - Present)")
+  if (extracted.workHistory.length === 0) {
+    const workLineMatches = Array.from(normalized.matchAll(/^([A-Za-z0-9 &\/,.()-]{3,60}?)\s*(?:-|@|at|di|–)\s*([A-Za-z0-9 &\/,.()-]{2,50}?)\s*\(([^)]*\d{4}[^)]*)\)/gm));
+    for (const wm of workLineMatches.slice(0, 6)) {
+      const period = wm[3].trim();
+      const parsedRange = extractCvDateRanges(period)[0] || null;
+      extracted.workHistory.push({
+        role: wm[1].trim(),
+        company: wm[2].trim(),
+        period,
+        desc: "Extracted automatically from uploaded CV document.",
+        _bullets: [],
+        _endIdx: parsedRange ? parsedRange.endIdx : 0,
+        _isPresent: parsedRange ? parsedRange.isPresent : false
+      });
     }
   }
 
-  // 9. Languages
+  // Finalize workHistory descriptions & sort metadata
+  const latestWorkEntry = extracted.workHistory.length > 0
+    ? extracted.workHistory.slice().sort((a, b) => {
+        if (a._isPresent !== b._isPresent) return a._isPresent ? -1 : 1;
+        return (b._endIdx || 0) - (a._endIdx || 0);
+      })[0]
+    : null;
+  extracted.workHistory = extracted.workHistory.slice(0, 8).map(item => ({
+    role: item.role,
+    company: item.company,
+    period: item.period,
+    desc: item._bullets && item._bullets.length > 0
+      ? item._bullets.join(" ")
+      : (item.desc || "Extracted automatically from uploaded CV document.")
+  }));
+
+  // 9. Years of Service / Experience (Explicit claim OR merged unique months from Work Experience section)
+  const expExplicitMatch = normalized.match(/(\d+(?:\.\d+)?)\+?\s*(?:tahun|thn|years?|yrs?)\s*(?:of\s*)?(?:pengalaman|kerja|experience|exp)\b/i)
+    || normalized.match(/(?:berpengalaman|pengalaman(?:\s+kerja)?|masa\s+kerja|total\s+experience|work\s+experience|experience)\s*(?:lebih\s+dari|selama|minimal|sekitar|kurang\s+lebih|over|more\s+than|at\s+least|>|:|-)?\s*(\d+(?:\.\d+)?)\+?\s*(?:tahun|thn|years?|yrs?)/i);
+
+  const expRanges = expText
+    ? extractCvDateRanges(expText)
+    : extractCvDateRanges(
+        normalized.split("\n").filter(l => !/\b(?:pend\.|pendidikan|education|universitas|institut|politeknik|university|college|bachelor|sarjana|master|magister|s1|s2|d3|d4|sma|smk|course|kursus|certified)\b/i.test(l)).join("\n")
+      );
+  const computedExp = computeUniqueExperienceFromRanges(expRanges);
+
+  if (expExplicitMatch) {
+    extracted.years = Math.min(40, Math.round(parseFloat(expExplicitMatch[1])));
+  } else if (computedExp.years !== undefined) {
+    extracted.years = computedExp.years;
+  }
+
+  // 10. Languages (Explicit + Certifications + Prose Language Detection)
   const detectedLangs = [];
-  if (/\b(?:Indonesian|Bahasa\s*Indonesia|Indonesia)\b/i.test(normalized)) detectedLangs.push("Indonesian");
-  if (/\b(?:English|Inggris|TOEFL|IELTS|TOEIC)\b/i.test(normalized)) detectedLangs.push("English");
-  if (/\b(?:Mandarin|Chinese|Tionghoa|HSK)\b|中文|普通话/i.test(normalized)) detectedLangs.push("Mandarin");
-  if (/\b(?:Japanese|Jepang|JLPT)\b|日本語/i.test(normalized)) detectedLangs.push("Japanese");
-  if (/\b(?:Korean|Korea|TOPIK)\b/i.test(normalized)) detectedLangs.push("Korean");
-  if (/\b(?:Arabic|Arab)\b/i.test(normalized)) detectedLangs.push("Arabic");
-  if (/\b(?:German|Jerman)\b/i.test(normalized)) detectedLangs.push("German");
+  const addLang = (lang) => { if (!detectedLangs.includes(lang)) detectedLangs.push(lang); };
+  if (/\b(?:Indonesian|Bahasa\s*Indonesia|Indonesia)\b/i.test(normalized) || extracted.nationality === "Indonesia") addLang("Indonesian");
+  if (/\b(?:English|Inggris|TOEFL|IELTS|TOEIC|LIA)\b/i.test(normalized)) addLang("English");
+  if (/\b(?:Mandarin|Chinese|Tionghoa|HSK)\b|中文|普通话/i.test(normalized)) addLang("Mandarin");
+  if (/\b(?:Japanese|Jepang|JLPT)\b|日本語/i.test(normalized)) addLang("Japanese");
+  if (/\b(?:Korean|Korea|TOPIK)\b/i.test(normalized)) addLang("Korean");
+  if (/\b(?:Arabic|Arab)\b/i.test(normalized)) addLang("Arabic");
+  if (/\b(?:German|Jerman)\b/i.test(normalized)) addLang("German");
+  if (/\b(?:French|Prancis)\b/i.test(normalized)) addLang("French");
+
+  // Auto-detect English if CV itself is predominantly written in English
+  if (!detectedLangs.includes("English")) {
+    const englishMarkers = [
+      /\bWORK\s+EXPERIENCE\b/i,
+      /\bEDUCATION\b/i,
+      /\bJob\s+Responsibilities\b/i,
+      /\bTechnical\s+Skills\b/i,
+      /\bBachelor(?:'s)?\s+Degree\b/i,
+      /\bTroubleshooting\b/i,
+      /\bCollaborating\b/i,
+      /\bSpecializing\s+in\b/i,
+      /\bSoft\s+Skills\b/i
+    ];
+    const enHits = englishMarkers.filter(re => re.test(normalized)).length;
+    if (enHits >= 3) addLang("English");
+  }
   if (detectedLangs.length > 0) {
     extracted.language = detectedLangs.join(", ");
   }
 
-  // 10. Skills
+  // 11. Skills (Symbol-safe boundary matcher + expanded skill dictionary + Skills section parser)
   const knownSkills = [
     "Kubernetes", "Docker", "Golang", "Go", "Java", "Spring Boot", "Python", "FastAPI", "Django",
-    "React", "Next.js", "Vue", "Angular", "Node.js", "TypeScript", "JavaScript", "PHP", "Laravel",
-    "Flutter", "Kotlin", "Swift", "AWS", "GCP", "Azure", "PostgreSQL", "MySQL", "MongoDB", "Kafka",
-    "Redis", "Figma", "UI/UX", "Scrum", "Agile", "Product Management", "Microservices", "CI/CD",
-    "Terraform", "DevOps", "SAP", "ERP", "CEISA", "Import/Export", "Customs", "Supply Chain",
-    "Logistics", "Accounting", "Brevet A/B", "Tax", "Financial Modeling", "Recruitment", "HRIS",
-    "Digital Marketing", "SEO", "SEM", "Mandarin Translation", "Presales", "B2B Sales", "SQL", "Excel"
+    "React", "Next.js", "Vue", "Angular", "Node.js", "TypeScript", "JavaScript", "HTML", "CSS",
+    "PHP", "Laravel", "C#", "C++", ".NET", "Unity", "Flutter", "Kotlin", "Swift", "Android",
+    "AWS", "GCP", "Azure", "PostgreSQL", "MySQL", "MongoDB", "Kafka", "Redis", "SQL",
+    "Figma", "UI/UX", "Wireframing", "Prototyping", "User Research", "Usability Testing",
+    "Canva", "Adobe Photoshop", "Adobe Illustrator", "Adobe Premiere Pro", "Photoshop", "CapCut",
+    "Tableau", "Power BI", "Machine Learning", "Data Analysis", "Excel", "Microsoft Office",
+    "Git", "GitHub", "Visual Studio Code", "Android Studio", "Trello", "Jira", "Scrum", "Agile",
+    "Product Management", "Microservices", "CI/CD", "Terraform", "DevOps", "Linux", "Networking",
+    "Technical Support", "IT Support", "Troubleshooting", "Oracle EBS", "SAP", "ERP", "CEISA",
+    "Import/Export", "Customs", "Supply Chain", "Logistics", "Accounting", "Brevet A/B", "Tax",
+    "Financial Modeling", "Recruitment", "HRIS", "Digital Marketing", "SEO", "SEM",
+    "Mandarin Translation", "Presales", "B2B Sales"
   ];
-  extracted.skills = knownSkills.filter(skill => {
-    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${escaped}\\b`, "i").test(normalized);
-  });
+  const skillSet = new Map();
+  const addSkill = (s) => {
+    const clean = String(s || "").trim();
+    if (!clean || clean.length < 2 || clean.length > 35) return;
+    const key = clean.toLowerCase();
+    if (!skillSet.has(key)) skillSet.set(key, clean);
+  };
 
-  // 11. Target / Recommended Position
+  for (const skill of knownSkills) {
+    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, "i");
+    if (re.test(normalized)) addSkill(skill);
+  }
+  // Also parse explicit bullet items inside Skills / Tools section (e.g. "Development: HTML, CSS, JavaScript")
+  if (skillsText) {
+    for (const rawLine of sections.skills) {
+      const cleanedLine = rawLine.replace(/^[•\-–—*]+\s*/, "").trim();
+      if (!cleanedLine || /^visit\s*me\s*at|^portfolio|^http|\.art$|\.com$/i.test(cleanedLine)) continue;
+      const colonIdx = cleanedLine.indexOf(":");
+      const valuesPart = (colonIdx !== -1 ? cleanedLine.slice(colonIdx + 1) : cleanedLine).replace(/\([^)]*\)/g, "");
+      if (valuesPart.includes(",")) {
+        valuesPart.split(/[,;]/).forEach(token => {
+          const item = token.replace(/[()]/g, "").trim();
+          if (item.length >= 2 && item.length <= 32 && !/\d{4}/.test(item)) addSkill(item);
+        });
+      }
+    }
+  }
+  // Remove redundant generic "Photoshop" if "Adobe Photoshop" is already present
+  if (skillSet.has("adobe photoshop")) skillSet.delete("photoshop");
+  extracted.skills = Array.from(skillSet.values());
+
+  // 12. Target / Recommended Position (Explicit > Header Headline > Latest Work Role > Master Match > Weighted Keywords)
   const explicitPosMatch = normalized.match(/(?:Posisi\s*yang\s*Dilamar|Posisi\s*Tujuan|Applied\s*Position|Target\s*Position|Current\s*Role|Job\s*Title|Posisi|Jabatan|Role)\s*[:\-]\s*([^\n\r|]+)/i);
   if (explicitPosMatch) {
     extracted.position = explicitPosMatch[1].trim();
-  } else {
+  }
+
+  // Priority 2: Headline immediately below candidate name in header (e.g. "Technical Support L2")
+  if (!extracted.position && nameLineIndex >= 0 && sections.header.length > nameLineIndex + 1) {
+    const nextLine = sections.header[nameLineIndex + 1].trim();
+    if (
+      nextLine.length >= 3 && nextLine.length <= 58 &&
+      !nextLine.includes("@") &&
+      !/http|linkedin|github|www\.|\d{4,}/i.test(nextLine) &&
+      !/[.!?]$/.test(nextLine) &&
+      !/^(?:Jakarta|Bandung|Surabaya|Bekasi|Tangerang|Depok|Bogor|Indonesia)$/i.test(nextLine) &&
+      nextLine.split(/\s+/).length <= 7
+    ) {
+      extracted.position = nextLine;
+    }
+  }
+
+  // Priority 3: Most recent role from Work Experience
+  if (!extracted.position && latestWorkEntry && latestWorkEntry.role && latestWorkEntry.role !== "Professional Role") {
+    extracted.position = latestWorkEntry.role;
+  }
+
+  // Priority 4: Exact match from masterPositions
+  if (!extracted.position && Array.isArray(masterPositions)) {
     for (const pos of masterPositions) {
-      if (new RegExp(pos.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(normalized)) {
+      if (new RegExp(`(?<![A-Za-z0-9])${pos.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i").test(normalized)) {
         extracted.position = pos;
         break;
       }
     }
-    if (!extracted.position) {
-      const textNoContact = normalized.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, " ").replace(/https?:\/\/\S+/g, " ");
-      if (/\b(?:customs|ceisa|import|export|ekspor|impor|ppjk)\b/i.test(textNoContact)) extracted.position = "Customs Documentation Specialist";
-      else if (/\b(?:cloud|devops|infrastructure|kubernetes|terraform)\b/i.test(textNoContact)) extracted.position = "Lead Cloud Architect";
-      else if (/\b(?:fullstack|react|next\.js|node\.js)\b/i.test(textNoContact)) extracted.position = "Fullstack Engineer (React & Node.js)";
-      else if (/\b(?:backend|go|golang|spring boot|microservice)\b/i.test(textNoContact)) extracted.position = "Senior Backend Engineer";
-      else if (/\b(?:product manager|product owner|roadmap)\b/i.test(textNoContact)) extracted.position = "Technical Product Manager";
-      else if (/\b(?:interpreter|translator|penerjemah|mandarin)\b/i.test(textNoContact)) extracted.position = "Mandarin Interpreter";
-      else if (/\b(?:ui\/ux|figma|product designer)\b/i.test(textNoContact)) extracted.position = "UI/UX Designer";
-      else if (/\b(?:finance|accounting|akuntansi|pajak|tax|brevet)\b/i.test(textNoContact)) extracted.position = "Finance & Tax Specialist";
-      else if (/\b(?:hr|human resources|rekruiter|recruitment|talent acquisition)\b/i.test(textNoContact)) extracted.position = "HR & Talent Specialist";
-      else if (/\b(?:presales|solution architect)\b/i.test(textNoContact)) extracted.position = "Presales Lead";
-    }
   }
 
-  // 12. Target Company (if explicitly mentioned)
+  // Priority 5: Weighted keyword scoring (avoids single incidental word hijacking the role)
+  if (!extracted.position) {
+    const textNoContact = normalized.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, " ").replace(/https?:\/\/\S+/g, " ");
+    const roleCandidates = [
+      { title: "Technical Support Specialist", patterns: [/\btechnical\s+support\b/gi, /\bit\s+support\b/gi, /\btroubleshooting\b/gi, /\bl1\s+support\b|\bl2\b/gi] },
+      { title: "UI/UX Designer", patterns: [/\bui\/ux\b/gi, /\bfigma\b/gi, /\bwireframing\b/gi, /\bprototyping\b/gi, /\bproduct\s+designer\b/gi] },
+      { title: "Customs Documentation Specialist", patterns: [/\bcustoms\b/gi, /\bceisa\b/gi, /\bimport\/export\b|\bekspor\b|\bimpor\b/gi, /\bppjk\b/gi] },
+      { title: "Lead Cloud Architect", patterns: [/\bcloud\s+architect\b/gi, /\bkubernetes\b/gi, /\bterraform\b/gi, /\bdevops\b/gi, /\baws\b|\bgcp\b|\bazure\b/gi] },
+      { title: "Fullstack Engineer (React & Node.js)", patterns: [/\bfullstack\b|\bfull[\s-]stack\b/gi, /\breact\b/gi, /\bnext\.js\b/gi, /\bnode\.js\b/gi] },
+      { title: "Senior Backend Engineer", patterns: [/\bbackend\b/gi, /\bgolang\b/gi, /\bspring\s+boot\b/gi, /\bmicroservices?\b/gi] },
+      { title: "Technical Product Manager", patterns: [/\bproduct\s+manager\b/gi, /\bproduct\s+owner\b/gi, /\broadmap\b/gi] },
+      { title: "Mandarin Interpreter", patterns: [/\binterpreter\b/gi, /\btranslator\b|\bpenerjemah\b/gi, /\bmandarin\b/gi] },
+      { title: "Finance & Tax Specialist", patterns: [/\bfinance\b/gi, /\baccounting\b|\bakuntansi\b/gi, /\btax\b|\bpajak\b/gi, /\bbrevet\b/gi] },
+      { title: "HR & Talent Specialist", patterns: [/\bhuman\s+resources\b/gi, /\brecruitment\b|\brekruiter\b/gi, /\btalent\s+acquisition\b/gi] },
+      { title: "Presales Lead", patterns: [/\bpresales\b/gi, /\bsolution\s+architect\b/gi] }
+    ];
+    let bestRole = "";
+    let bestScore = 0;
+    for (const rc of roleCandidates) {
+      let score = 0;
+      for (const pat of rc.patterns) {
+        const hits = textNoContact.match(pat);
+        if (hits) score += Math.min(3, hits.length);
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestRole = rc.title;
+      }
+    }
+    if (bestScore >= 2) extracted.position = bestRole;
+  }
+
+  // 13. Target Company (only if explicitly mentioned as target/applied company)
   const explicitCompanyMatch = normalized.match(/(?:Target\s*Company|Perusahaan\s*Tujuan|Melamar\s*ke|Apply\s*to)\s*[:\-]\s*([^\n\r|]+)/i);
   if (explicitCompanyMatch) {
     extracted.company = explicitCompanyMatch[1].trim();
   }
 
-  // 13. Salary Expectation
+  // 14. Salary Expectation
   const salaryMatch = normalized.match(/(?:Expected\s*Salary|Ekspektasi\s*Gaji|Gaji\s*Diharapkan|Salary\s*Expectation)\s*[:\-]\s*([^\n\r|]+)/i);
   if (salaryMatch) {
     extracted.salaryExpectation = salaryMatch[1].trim();
   }
 
-  // 14. Structured Work & Education History
-  const workLineMatches = Array.from(normalized.matchAll(/^([A-Za-z0-9 &\/,.()-]{4,60}?)\s*(?:-|@|at|di|–)\s*([A-Za-z0-9 &\/,.()-]{2,50}?)\s*\(([^)]*\d{4}[^)]*)\)/gm));
-  for (const wm of workLineMatches.slice(0, 5)) {
-    extracted.workHistory.push({
-      role: wm[1].trim(),
-      company: wm[2].trim(),
-      period: wm[3].trim(),
-      desc: "Extracted automatically from uploaded CV document."
-    });
-  }
-  const uniMatch = normalized.match(/((?:Universitas|Institut|Politeknik|University|Institute|College)\s+[A-Za-z0-9 &.'-]{3,55})/i);
-  if (uniMatch || extracted.education) {
-    extracted.educationHistory.push({
-      degree: extracted.education === "master" ? "Master (S2)" : extracted.education === "diploma" ? "Diploma (D3/D4)" : "Bachelor (S1)",
-      institution: uniMatch ? uniMatch[1].trim() : "University / Higher Education",
-      year: (normalized.match(/\b(200\d|201\d|202\d)\b/) || [])[1] || "Graduated"
-    });
-  }
-
-  // 15. Professional Summary (Combine summary section + skills/highlights)
-  const summarySectionMatch = normalized.match(/(?:PROFESSIONAL\s*SUMMARY|EXECUTIVE\s*SUMMARY|RINGKASAN\s*PROFESIONAL|TENTANG\s*SAYA|PROFIL\s*SINGKAT|PROFILE|SUMMARY|ABOUT\s*ME|OBJECTIVE)\s*[:\-]?\s*\n+([\s\S]{15,500}?)(?=\n\s*\n|\n(?:CORE\s*SKILLS|SKILLS|KEAHLIAN|EXPERIENCE|PENGALAMAN|EDUCATION|PENDIDIKAN|LANGUAGES|BAHASA)\b|$)/i);
+  // 15. Professional Summary (Explicit section > Headerless intro paragraph > Synthesized fallback)
   let summaryParts = [];
-  if (summarySectionMatch) {
-    summaryParts.push(summarySectionMatch[1].replace(/\n+/g, " ").replace(/\s{2,}/g, " ").trim());
+  if (summarySectionText && summarySectionText.length >= 20) {
+    summaryParts.push(summarySectionText.replace(/\n+/g, " ").replace(/\s{2,}/g, " ").trim());
   } else {
-    const introParts = [];
-    if (extracted.position) introParts.push(extracted.position);
-    if (extracted.years !== undefined) introParts.push(`${extracted.years} tahun pengalaman`);
-    if (extracted.domicile) introParts.push(`berdomisili di ${extracted.domicile}`);
-    if (introParts.length > 0) summaryParts.push(`Kandidat profesional: ${introParts.join(" • ")}.`);
+    // Capture headerless intro paragraph below contact info (common in modern ATS resumes)
+    const introLines = sections.header.filter((l, idx) => {
+      if (idx === nameLineIndex) return false;
+      if (extracted.position && l.toLowerCase() === extracted.position.toLowerCase()) return false;
+      if (l.includes("@") || /linkedin\.com|github\.com/i.test(l)) return false;
+      if (skipHeaderPattern.test(l)) return false;
+      if (/^(?:Nama|Full\s*Name|Jenis\s*Kelamin|Tanggal\s*Lahir|Kewarganegaraan|Domisili|Email|No\.?\s*HP|Posisi|Perusahaan|Bahasa|Pendidikan|Ekspektasi)/i.test(l)) return false;
+      return l.length >= 25;
+    });
+    const introPara = introLines.join(" ").replace(/\s{2,}/g, " ").replace(/\.{2,}$/, ".").trim();
+    if (introPara.length >= 45) {
+      summaryParts.push(introPara);
+    } else {
+      const fallbackParts = [];
+      if (extracted.position) fallbackParts.push(extracted.position);
+      if (extracted.years !== undefined) fallbackParts.push(`${extracted.years} tahun pengalaman`);
+      if (extracted.domicile) fallbackParts.push(`berdomisili di ${extracted.domicile}`);
+      if (fallbackParts.length > 0) summaryParts.push(`Kandidat profesional: ${fallbackParts.join(" • ")}.`);
+    }
   }
   if (extracted.skills.length > 0) {
-    const skillsLine = `Keahlian Utama: ${extracted.skills.slice(0, 10).join(", ")}.`;
-    if (!summaryParts[0] || !summaryParts[0].toLowerCase().includes(extracted.skills[0].toLowerCase())) {
+    const skillsLine = `Keahlian Utama: ${extracted.skills.slice(0, 12).join(", ")}.`;
+    if (!summaryParts[0] || summaryParts[0].length < 220) {
       summaryParts.push(skillsLine);
     }
   }
@@ -6701,15 +7101,32 @@ function parseCvTextToStructuredData(rawText, fileName = "") {
   return extracted;
 }
 
-/** Auto-fill ALL 12 fields inside #formAddCandidate and render extracted badges */
+/** Auto-fill ALL fields inside #formAddCandidate cleanly and render extracted + missing badges */
 function autoFillAddCandidateForm(extracted, sourceLabel = "CV") {
   let filledCount = 0;
+
+  // Reset fields that might hold stale defaults from HTML or previous CV upload
+  const resetIfMissing = (id, hasVal, emptyVal = "") => {
+    if (hasVal) return;
+    const el = document.getElementById(id);
+    if (el) el.value = emptyVal;
+  };
+  resetIfMissing("addBirthDate", Boolean(extracted.birthDate), "");
+  resetIfMissing("addYears", extracted.years !== undefined, "");
+  resetIfMissing("addEmail", Boolean(extracted.email), "");
+  resetIfMissing("addPhone", Boolean(extracted.phone), "");
+  resetIfMissing("addSummary", Boolean(extracted.summary), "");
+
   const fillField = (id, val, isSelect = false) => {
     if (val === undefined || val === null || val === "") return;
     const el = document.getElementById(id);
     if (!el) return;
     if (isSelect) {
       setSelectOrAppendOption(el, String(val));
+    } else if (el.tagName === "SELECT") {
+      const targetLower = String(val).trim().toLowerCase();
+      const matchedOpt = Array.from(el.options).find(o => o.value.toLowerCase() === targetLower);
+      if (matchedOpt) el.value = matchedOpt.value;
     } else {
       el.value = String(val);
     }
@@ -6730,6 +7147,13 @@ function autoFillAddCandidateForm(extracted, sourceLabel = "CV") {
   fillField("addPhone", extracted.phone);
   fillField("addSummary", extracted.summary);
 
+  const missingLabels = [];
+  if (!extracted.gender) missingLabels.push("Jenis Kelamin");
+  if (!extracted.birthDate) missingLabels.push("Tanggal Lahir");
+  if (!extracted.company) missingLabels.push("Perusahaan Tujuan");
+  if (!extracted.email) missingLabels.push("Email");
+  if (!extracted.phone) missingLabels.push("No. HP");
+
   const pillsBox = document.getElementById("cvParseExtractedPills");
   if (pillsBox) {
     pillsBox.style.display = "flex";
@@ -6745,7 +7169,11 @@ function autoFillAddCandidateForm(extracted, sourceLabel = "CV") {
     if (extracted.years !== undefined) badges.push(`<span class="parse-extracted-badge">Exp: ${extracted.years} thn</span>`);
     if (extracted.language) badges.push(`<span class="parse-extracted-badge">Bahasa: ${escapeHtml(extracted.language)}</span>`);
     if (extracted.position) badges.push(`<span class="parse-extracted-badge">Posisi: ${escapeHtml(extracted.position)}</span>`);
-    if (extracted.skills?.length) badges.push(`<span class="parse-extracted-badge">Skills: ${escapeHtml(extracted.skills.slice(0, 4).join(", "))}</span>`);
+    if (extracted.workHistory?.length) badges.push(`<span class="parse-extracted-badge">Riwayat Kerja: ${extracted.workHistory.length} posisi</span>`);
+    if (extracted.skills?.length) badges.push(`<span class="parse-extracted-badge">Skills (${extracted.skills.length}): ${escapeHtml(extracted.skills.slice(0, 6).join(", "))}${extracted.skills.length > 6 ? "…" : ""}</span>`);
+    if (missingLabels.length > 0) {
+      badges.push(`<span class="parse-extracted-badge" style="background: rgba(245, 158, 11, 0.14); color: var(--text-secondary); border: 1px dashed rgba(245, 158, 11, 0.55);">Tidak ada di CV (isi manual): ${escapeHtml(missingLabels.join(", "))}</span>`);
+    }
     pillsBox.innerHTML = badges.join("");
   }
 
