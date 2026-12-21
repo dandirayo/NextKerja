@@ -224,8 +224,8 @@
         </button>
         <span class="mobile-header-brand">NextKerja</span>
         <div class="header-greeting">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--brand-soft-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
           <span class="greeting-text" data-i18n="greetingWelcome">Selamat datang kembali</span>
-          <span class="greeting-wave" aria-hidden="true">👋</span>
         </div>
       </div>
 
@@ -295,9 +295,15 @@
               <button type="button" id="btnImportBackupJson" class="btn-outlined" style="width: 100%; justify-content: center; font-size: 12px;" data-i18n="btnRestoreBackup">Restore JSON Backup</button>
               <input type="file" id="restoreJsonFileInput" accept=".json,application/json" style="display: none;">
               <button type="button" id="btnQuickResetPassword" class="btn-outlined" style="width: 100%; justify-content: center; font-size: 12px;" data-i18n="btnChangePassword">Change Password</button>
-              <a href="./tutorial.html" target="_blank" rel="noopener noreferrer" class="btn-outlined" style="width: 100%; justify-content: center; font-size: 12px; text-decoration: none;" data-i18n="btnOpenTutorial">📖 Open Interactive Blueprint & Tutorial</a>
+              <a href="./tutorial.html" target="_blank" rel="noopener noreferrer" class="btn-outlined" style="width: 100%; justify-content: center; font-size: 12px; gap: 6px; text-decoration: none;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                <span data-i18n="btnOpenTutorial">Open Interactive Blueprint &amp; Tutorial</span>
+              </a>
               <div style="border-top: 1px solid var(--border-base); margin: 4px 0;"></div>
-              <button type="button" id="btnOpenDemoGuide" class="btn-solid" style="width: 100%; justify-content: center; font-size: 12px;" data-i18n="btnDemoScenarios">⚡ Interactive Feature Tester (18 Scenarios)</button>
+              <button type="button" id="btnOpenDemoGuide" class="btn-solid" style="width: 100%; justify-content: center; font-size: 12px; gap: 6px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span data-i18n="btnDemoScenarios">Interactive Feature Tester (18 Scenarios)</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1038,7 +1044,10 @@
               Dokumen PRD resmi tersinkronisasi langsung dari <code>docs/PRD.md</code>.
             </p>
           </div>
-          <a href="./tutorial.html" target="_blank" rel="noopener noreferrer" class="btn-solid" style="display: inline-flex; align-items: center; text-decoration: none;" data-i18n="btnOpenTutorial">📖 Buka Blueprint & Tutorial Interaktif</a>
+          <a href="./tutorial.html" target="_blank" rel="noopener noreferrer" class="btn-solid" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span data-i18n="btnOpenTutorial">Buka Blueprint &amp; Tutorial Interaktif</span>
+          </a>
         </div>
         <div class="kpi-grid">
           <div class="kpi-card">
@@ -1970,6 +1979,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" integrity="sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz" crossorigin="anonymous" defer></script>
   <script src="./js/data.js?v=20261219b" defer></script>
+  <script src="./js/modules/ui-dialogs.js?v=20261219b" defer></script>
+  <script src="./js/modules/rules-csv.js?v=20261219b" defer></script>
+  <script src="./js/modules/cv-parser.js?v=20261219b" defer></script>
   <script src="./js/app.js?v=20261219b" defer></script>
 </body>
 </html>

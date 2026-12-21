@@ -1,14 +1,14 @@
 {
   "name": "nextkerja",
   "version": "1.0.0",
-  "description": "Platform pencarian & smart matchmaking talenta profesional Indonesia (Offline-First)",
+  "description": "Enterprise ATS & Resume Library offline-first dengan pipeline 8 tahap, 6 aturan rekomendasi, CV parser, dan kalender wawancara",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "keywords": [
-    "talent",
-    "matchmaking",
+    "ats",
+    "resume-library",
     "offline-first",
     "recruitment",
     "indonesia"

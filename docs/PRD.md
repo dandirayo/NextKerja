@@ -2,6 +2,9 @@
 
 Nov 16, 2026 · @dendiz
 
+> [!NOTE]
+> **Status Implementasi Aktual (Versi 2.2)**: Dokumen di bawah ini adalah spesifikasi produk awal (baseline MVP). Fitur pasca-MVP seperti *Portal Lamaran Publik, CV Parser Section-Aware, Kalender Wawancara `.ics`, Offer Letter E-Signature, Papan Kanban, Pelacak Garansi 90 Hari, & Dark Mode* **telah selesai diimplementasikan**. Antarmuka aktif saat ini memakai **dwibahasa (`Indonesia` & `English`)**, **12 kolom standar** (dengan preset *Ringkas* 5 kolom), serta **Multi-Role Switcher** di header. Rincian teknis terbaru mengacu pada [docs/core.md](./core.md) dan [README.md](../README.md).
+
 ## Ringkasan produk
 
 Versi pertama (MVP) adalah website ATS untuk agensi rekrutmen: konsultan menyimpan CV kandidat di satu bank resume, menggerakkan kandidat lewat status rekrutmen, dan merekomendasikan kandidat ke perusahaan klien. Tampilan dan alur mengikuti layar **Resume Lib** pada referensi (GSrecruit).

@@ -10,9 +10,9 @@ Platform mengadopsi identitas visual **NextKerja** bertema modern B2B Enterprise
 - **Warna Primer (Brand Primary)**: Lime Green (`#ccf535`) — aksen tombol utama, indikator aktif, tab segmen, dan sorotan visual.
 - **Warna Gelap Primer (Brand Dark)**: Dark Slate (`#121603`) — warna latar belakang sidebar dan elemen kontras tinggi.
 - **Kontrol Bentuk (Pill Controls)**: Tombol (`.btn-solid`, `.btn-outlined`), tab segmen (`.stage-tab`, `.subtab-btn`), serta badge status menggunakan kurva melengkung halus (*rounded pill* / `border-radius: 9999px` atau `18px`).
-- **Tema Ganda Penuh (Dual Theme)**: Mendukung penuh `Light Mode` dan `Dark Mode` dengan sinkronisasi `<meta name="color-scheme">` dan variabel CSS `--bg-base`, `--surface-card`, `--text-primary`, `--border-base`, dan `--shadow-card`.
-- **Aksesibilitas & Focus Ring**: Seluruh kontrol interaktif memiliki outline `:focus-visible` (2px solid aksen Lime/Cyan dengan offset 2px) untuk kenyamanan navigasi keyboard (WCAG 2.1 AA).
-- **Zero Decorative Emoji Policy**: Seluruh antarmuka menggunakan ikonografi vektor **Inline SVG** garis tipis terstandarisasi tanpa emoji kasual untuk menjaga estetika enterprise.
+- **Dual Theme & OS Fallback**: Mendukung penuh `Light Mode`, `Dark Mode` eksplisit (`[data-theme="dark"]`), serta fallback tema sistem (`@media (prefers-color-scheme: dark)`), dengan token kontras WCAG AA+ (`--text-muted` `#5e6678` Light / `#94a3b8` Dark, `--z-*` tokens, dan layout `.workspace-panel { flex: 1 0 auto }` untuk scroll mulus di tablet/DeX).
+- **Aksesibilitas & Focus Ring**: Seluruh kontrol interaktif memiliki outline `:focus-visible` (2px solid `--focus-ring`: `#121603` pada Light Mode, `#ccf535` pada Dark Mode & sidebar gelap) dengan offset 2px (WCAG 2.1 AA).
+- **Zero Decorative Emoji Policy**: Seluruh antarmuka dan presentasi (`index.html`, `tutorial.html`, `src/js/*`) memakai ikonografi vektor **Inline SVG** (`aria-hidden="true"`) tanpa emoji dekoratif.
 
 ---
 
@@ -44,7 +44,7 @@ Sesuai spesifikasi PRD ATS, badge status pada tabel data menampilkan kode angka 
 
 ## 3. Enam Aturan Bisnis Rekomendasi Ulang & Proteksi Penjadwalan
 
-Fungsi `evaluateRecRepeatRules(candidate, targetCompany, targetPosition, currentConsultant)` menegakkan aturan integritas data:
+Fungsi `evaluateRecRepeatRules(candidate, targetCompany, targetPosition, currentConsultant)` di `src/js/modules/rules-csv.js` menggunakan `subtractMonthsSafe()`, `parseLocalDateOnly()`, dan `isConsultantMatch()` untuk menegakkan integritas data:
 
 1. **Rule 1 (Duplicate Active Block)**:
    Jika kandidat memiliki status aktif (`10` s/d `31`) pada perusahaan dan posisi yang sama, pengajuan **diblokir** untuk mencegah duplikasi proses seleksi.
@@ -76,15 +76,17 @@ Sistem mendukung multi-role dinamis dengan proteksi akun aktif:
 | **Consultant** | `USR-01` (Rina Wijaya)<br>`USR-03` (Hendra Kusuma) | **Operasional Rekruter**: Menambah/mengedit kandidat, mengunggah CV, menjadwalkan wawancara, menerbitkan offer letter, serta kontak cepat WhatsApp/Email. |
 | **Client HR** | `USR-04` (David Chen - alauda) | **Client Portal Terisolasi**: Mode khusus perwakilan HR klien. Menu Tambah Kandidat, Analisis Data, Pengaturan, Operasi Massal, dan Catatan Internal Konsultan disembunyikan. Hanya dapat melihat kandidat yang diajukan ke perusahaannya, serta memiliki tombol cepat *Approve Interview* dan *Reject CV* (dengan dialog alasan). |
 
-### Proteksi Keamanan Akun (Account Lockout Guard):
+### Proteksi Keamanan Akun & Pemulihan Backup:
 - Akun yang sedang aktif digunakan (termasuk SuperAdmin terakhir) **tidak dapat dihapus atau dinonaktifkan** oleh dirinya sendiri.
 - Akun berstatus tidak aktif (`active: false`) otomatis disaring dari *role switcher* header dan dicegah login ke dalam sistem.
+- `importFullDatabaseJson` membatasi akses hanya untuk `superadmin`, memvalidasi ukuran (maks 15 MB) & struktur skema JSON, menolak payload yang menghilangkan akun `superadmin` aktif, serta mensanitasi `systemSettings`.
 
 ---
 
 ## 5. Skema Data Inti (Core Data Schemas)
 
 ### A. Skema Data Kandidat (`CandidateRecord`)
+*(Catatan: `INITIAL_CANDIDATES = []` kosong secara default; data demo tersedia melalui `PRESET_DEMO_CANDIDATES`. Umur tidak disimpan statis — dihitung dinamis melalui `calculateAge(birthDate)` dan mengembalikan `null` bila kosong/tidak valid. Biner file CV disimpan di IndexedDB `NextKerjaFileDB` melalui `fileKey`, sedangkan `saveCandidates()` menghapus `fileDataUrl` dari `localStorage`.)*
 ```json
 {
   "id": "CND-1001",
@@ -92,16 +94,16 @@ Sistem mendukung multi-role dinamis dengan proteksi akun aktif:
   "nationality": "Indonesia",
   "gender": "Male",
   "birthDate": "2000-04-12",
-  "age": 26,
   "education": "undergraduate",
-  "language": "Indonesian, English",
+  "educationStatus": "graduated",
+  "language": "Indonesian, English, Chinese",
   "yearsOfService": 9,
-  "recommendedPosition": "Presales Lead",
+  "recommendedPosition": "Indonesia Pre sales",
   "recommendedCompany": "alauda",
-  "entryTime": "2026-09-18 10:30:00",
-  "email": "andi.c@example.id",
-  "phone": "+62 812-3456-7011",
-  "whatsapp": "+62 812-3456-7011",
+  "entryTime": "2026-09-26 17:55:00",
+  "email": "andi.candera@example.id",
+  "phone": "+62 812-3456-7801",
+  "whatsapp": "+62 812-3456-7801",
   "domicile": "Jakarta Selatan",
   "salaryExpectation": "IDR 35.000.000",
   "currentSalary": "IDR 28.000.000",
@@ -109,40 +111,46 @@ Sistem mendukung multi-role dinamis dengan proteksi akun aktif:
   "ownerId": "USR-01",
   "ownerName": "Rina Wijaya",
   "skills": ["Kubernetes", "DevOps", "Solution Architecture", "Presales"],
-  "tags": ["Fast Track", "Enterprise Ready"],
-  "summary": "Senior Solutions Architect with strong track record in cloud infrastructure.",
+  "tags": ["Mandarin fasih", "Enterprise Cloud"],
+  "summary": "Senior Pre-Sales specialist with 9 years in enterprise cloud platforms.",
+  "isUnviewed": true,
   "isDeleted": false,
-  "originalCvFile": {
-    "name": "CV_Andi_Candera_2026.pdf",
-    "size": 154280,
-    "type": "application/pdf",
-    "uploadDate": "2026-09-18 10:30:00",
-    "text": "Ringkasan teks CV..."
-  },
+  "cvVersions": [
+    {
+      "version": "v1.0",
+      "fileName": "CV_Andi_Candera_2026.pdf",
+      "fileSize": 154280,
+      "fileType": "application/pdf",
+      "fileKey": "cv_CND-1001_v1_1700000000000",
+      "uploadedBy": "Rina Wijaya",
+      "uploadedAt": "2026-09-26 17:55:00",
+      "content": "Ringkasan teks CV..."
+    }
+  ],
   "workHistory": [
     {
-      "role": "Cloud Solutions Architect",
-      "company": "PT Tech Solusi Indonesia",
-      "period": "2021 - Present",
-      "desc": "Leading cloud modernization projects."
+      "role": "Senior Solutions Engineer",
+      "company": "PT Cloud Aksara Nusantara",
+      "period": "2021 - 2026",
+      "desc": "Leading technical demonstrations and architecture designs."
     }
   ],
   "educationHistory": [
     {
       "degree": "Bachelor of Computer Science",
-      "institution": "Universitas Indonesia",
-      "year": "2019"
+      "institution": "Institut Teknologi Bandung",
+      "year": "2017"
     }
   ],
   "recommendations": [
     {
       "id": "REC-101",
       "company": "alauda",
-      "position": "Presales Lead",
-      "statusCode": 10,
+      "position": "Indonesia Pre sales",
+      "statusCode": 21,
       "consultantId": "USR-01",
       "consultantName": "Rina Wijaya",
-      "timestamp": "2026-09-18 10:30:00",
+      "timestamp": "2026-09-26 17:55:00",
       "notes": "Submitted profile to Client HR.",
       "isActive": true
     }
@@ -153,34 +161,35 @@ Sistem mendukung multi-role dinamis dengan proteksi akun aktif:
 ### B. Skema Lowongan Kerja Klien (`JobOrder`)
 ```json
 {
-  "id": "JOB-1001",
-  "title": "Senior Pre-sales Specialist",
+  "id": "JOB-101",
+  "title": "Senior Pre sales Specialist",
   "company": "alauda",
   "department": "Enterprise Cloud Solutions",
   "location": "Jakarta (Hybrid)",
-  "type": "Full-time",
   "salaryRange": "IDR 20,000,000 - 32,000,000",
-  "experience": "5+ Years",
+  "experienceReq": "5+ Years",
+  "educationReq": "Bachelor Degree",
   "tags": ["Kubernetes", "DevOps", "Bilingual", "Enterprise IT"],
   "description": "Lead technical discovery, solution architecture presentations, and POC delivery.",
-  "status": "Active",
-  "postedDate": "2026-11-10"
+  "postedDate": "2026-11-10",
+  "status": "Active"
 }
 ```
 
 ### C. Skema Wawancara Terjadwal (`InterviewRecord`)
+*(Catatan: `INITIAL_SCHEDULED_INTERVIEWS = []` kosong secara default dan `getStoredInterviews()` menjaga array kosong saat semua jadwal dihapus. Link virtual room divalidasi dengan `isValidHttpUrl()` dan ekspor `.ics` memakai `escapeIcsText()` standar RFC-5545.)*
 ```json
 {
   "id": "INT-1001",
   "candidateId": "CND-1001",
   "candidateName": "Andi Candera",
   "company": "alauda",
-  "position": "Presales Lead",
+  "position": "Indonesia Pre sales",
   "round": "Round 1 - Technical Interview",
   "dateTime": "2026-11-20T14:00",
   "platform": "Google Meet",
   "interviewers": "David Chen (alauda HR), Kevin (Lead Architect)",
-  "meetingLink": "https://meet.google.com/abc-defg-hij",
+  "meetingLink": "https://meet.google.com/nk-demo-room",
   "notes": "Focus on Kubernetes multi-cluster networking.",
   "status": "Scheduled"
 }
@@ -193,10 +202,10 @@ Sistem mendukung multi-role dinamis dengan proteksi akun aktif:
 Platform mengeliminasi 100% dialog bawaan peramban (`alert()`, `confirm()`, dan `prompt()`):
 1. **Glassmorphism Backdrop & Centered Overlay**:
    - Seluruh modal menggunakan `<dialog>` modern dengan efek *frosted blur* (`backdrop-filter: blur(8px) saturate(180%)`), bayangan elevasi dalam, dan sudut melengkung `18px`.
-2. **Komponen Pengganti Dialog**:
+2. **Komponen Pengganti Dialog & Guard (`src/js/modules/ui-dialogs.js`)**:
    - `showAlertDialog({ title, message, type })`: Pemberitahuan sistem dengan ikon tematik (sukses, peringatan, bahaya).
-   - `showConfirmDialog({ title, message, type, confirmText, cancelText })`: Konfirmasi aksi penting (reset database, hapus kandidat, hapus lowongan).
-   - `showInputDialog({ title, message, inputType, options, placeholder, defaultValue, min, max })`: Dialog input kustom pengganti `window.prompt()` yang mendukung elemen `<input>`, `<select>`, dan `<textarea>`. Digunakan pada:
+   - `showConfirmDialog({ title, message, type, confirmText, cancelText })`: Konfirmasi aksi penting (reset database, hapus kandidat, hapus lowongan, batch archive).
+   - `showInputDialog({ title, message, fields, confirmText, cancelText, type })`: Dialog input kustom pengganti `window.prompt()` dengan array `fields` (`input`, `select`, `textarea`), error inline `aria-live="assertive"`, timer tutup aman (`closeDialogSmooth` + `cancelPendingDialogClose`), serta pemulihan fokus keyboard. Digunakan pada:
      - Input alasan penolakan CV klien (Kode 19).
      - Input alasan kegagalan kandidat (Kode 29, 39, 49, 90).
      - Input tanggal mulai kerja resmi saat penerimaan penawaran kerja (Kode 31) dengan validasi format ISO (`YYYY-MM-DD`).
@@ -207,16 +216,16 @@ Platform mengeliminasi 100% dialog bawaan peramban (`alert()`, `confirm()`, dan 
 
 ## 7. Penanganan Berkas & Parser Dokumen (CSV & CV File Parser)
 
-### Parser CSV Standar RFC-4180
-Fungsi `parseCsvLine(line)` mengurai baris CSV secara tangguh:
-- Menangani nilai berpagar tanda kutip ganda (`"..."`) yang memuat karakter koma, seperti `"Indonesian, English"`.
-- Menghapus spasi dan tanda kutip pembungkus secara presisi tanpa merusak struktur kolom.
-- Generator ID unik kandidat (`generateUniqueCandidateId()`) memindai nilai numerik tertinggi di seluruh database (`CND-1008+`) sehingga tidak terjadi benturan ID setelah kandidat dihapus.
+### Parser CSV Standar RFC-4180 (`src/js/modules/rules-csv.js`)
+Fungsi `splitCsvRecords(csvText)`, `parseCsvLine(line)`, `escapeCsvCell(val)`, dan `processCsvData(csvText)` mengurai serta mengekspor CSV secara aman:
+- Mendukung kolom kutip ganda (`"..."`) berisi koma maupun baris ganda (*multi-line fields*).
+- Menetralkan injeksi formula spreadsheet (`=`, `+`, `-`, `@`) saat ekspor dengan awalan `'`, dan mengembalikan nomor telepon `+62...` secara utuh saat impor ulang.
+- Menjaga angka `0` untuk *years of service* tanpa tertimpa nilai default, serta menghasilkan ID unik `CND-...` dan `REC-...-${i}` per baris.
 
-### Validasi Ekstensi Berkas CV
-Fungsi `isSupportedCvFile(fileName)` membatasi unggahan resume hanya ke ekstensi dokumen resmi:
-- Ekstensi diizinkan: `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, `.rtf`.
-- Berkas yang tidak valid atau berpotensi berbahaya (seperti `.exe`, `.bat`, `.js`) ditolak secara instan dengan notifikasi peringatan.
+### Validasi Ekstensi, Keamanan Data URL & Penyimpanan CV (`src/js/modules/ui-dialogs.js`)
+- `isSupportedCvFile(fileName)` mengizinkan ekstensi `.pdf`, `.docx`, `.doc`, `.txt`, `.md`, `.rtf`.
+- `isSafePdfDataUrl(url)` & `isSafeCvDataUrl(url)` memvalidasi prefix MIME aman sebelum dirender ke `<iframe id="cvPdfViewerFrame" referrerpolicy="no-referrer">` atau dibuka ke tab baru (`noopener,noreferrer`).
+- Biner file disimpan di IndexedDB `CvFileDB` (`NextKerjaFileDB` / `cvFiles`) dan dihapus dari payload `localStorage` oleh `saveCandidates()`.
 
 ### Mesin Ekstraksi & Auto-Fill CV Berbasis Seksi (*Section-Aware CV Parser*)
 Fungsi `extractTextFromCvFile(file)`, `parseCvTextToStructuredData(rawText, fileName)`, dan `autoFillAddCandidateForm(extracted, sourceLabel)` mendukung tata letak CV ATS maupun kreatif berbahasa Indonesia, Inggris, dan Mandarin:
@@ -267,9 +276,18 @@ Untuk menjamin kenyamanan visual pada seluruh resolusi layar:
 
 ---
 
-## 10. Protokol Pengujian Kualitas (QA Verification Suite)
+## 10. Arsitektur Modul & Protokol Verifikasi Kualitas (QA Verification)
 
-Integritas aplikasi diverifikasi melalui skenario pengujian otomatis berbasis CDP (Chrome/Edge DevTools Protocol):
-- **Zero Runtime Errors**: 0 uncaught exception (`TypeError`, `ReferenceError`, `AbortError`).
-- **16 Skenario QA Inti**: Mencakup parsing CSV RFC-4180, isolasi hak akses Client HR, proteksi lockout akun, aturan bisnis rekomendasi berulang, sanitasi XSS (termasuk karakter petik `&#39;`), validasi berkas resume, pencegahan penurunan status interview, hingga persistensi subtab URL.
-- **Audit UI/UX Lintas Perangkat**: Menjamin responsivitas penuh dari perangkat mobile (360px–412px), tablet (768px), hingga desktop ultra-lebar (1440px).
+### Modularisasi Skrip (Offline `file://` Compatible)
+Aplikasi dimuat sebagai `<script defer>` klasik berurutan (tanpa `type="module"` agar tetap bisa dibuka langsung via protokol `file://` maupun `http://127.0.0.1:3000`):
+1. `src/js/data.js` — `I18N` (`en` / `id`), `STATUS_CODES`, `ALL_COLUMNS`, `STORAGE_KEYS`, `INITIAL_*`, `PRESET_DEMO_*`, `calculateAge`, `computeCandidateBadge`, `save*`/`getStored*`.
+2. `src/js/modules/ui-dialogs.js` — `escapeHtml`, sanitizers/validators, `triggerBlobDownload`, `CvFileDB` (IndexedDB), serta dialog `<dialog>` kustom (`showConfirmDialog`, `showAlertDialog`, `showInputDialog`).
+3. `src/js/modules/rules-csv.js` — Mesin 6 aturan rekomendasi ulang (`evaluateRecRepeatRules`), modal pengulangan, dan parser/ekspor CSV RFC-4180.
+4. `src/js/modules/cv-parser.js` — Ekstraksi PDF (`pdf.js` + fallback), DOCX, & Section-Aware CV Auto-Fill.
+5. `src/js/app.js` — State global, event delegation, render tabel/kanban/kalender/offer/warranty/analitik/portal klien.
+
+### Protokol Pengujian Kualitas
+Integritas aplikasi diverifikasi sebelum setiap commit melalui pengecekan terotomasi berbasis Node.js (`node --check` + VM test harness + parity/server test):
+- **Syntax & Build Check**: `node --check` pada `server.js`, `src/js/data.js`, `src/js/modules/*.js`, dan `src/js/app.js`.
+- **Unit & Regression Tests (VM)**: Mencakup `calculateAge`, `getStoredInterviews`, 6 kondisi `evaluateRecRepeatRules` + `subtractMonthsSafe`, injeksi/impor CSV RFC-4180, `parseMonthlySalaryIDR`, `escapeIcsText`, `changeCalendarMonth`, isolasi perusahaan Client HR, kunci arsip `40`/`41`, hardening `importFullDatabaseJson`, `formatEducationLabel` S1–S3, `splitCvIntoSections`, `allowEmptyCompany`, serta paritas key `I18N` (`en` ≡ `id`, 0 duplikat).
+- **Parity, Keamanan & Live Server Check**: Paritas `index.html` ↔ `src/index.html` dan `tutorial.html` ↔ `src/tutorial.html`, validasi kurung CSS + token WCAG/tablet scroll, nol emoji/inline `onclick` dinamis, serta verifikasi HTTP server `127.0.0.1:3000` (`200` publik, `403` berkas internal & dotfiles) dan staging `_site` di `.github/workflows/deploy-pages.yml`.
