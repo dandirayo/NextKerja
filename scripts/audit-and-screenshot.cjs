@@ -150,8 +150,24 @@ async function run() {
     await page.click("#headerKanbanToggleBtn");
     await page.waitForTimeout(250);
 
+    // Helper: expand collapsed sidebar accordion group before clicking submenu item
+    async function clickSidebarView(view) {
+      const btn = page.locator(`.submenu-item-btn[data-view="${view}"]`).first();
+      const group = btn.locator("xpath=ancestor::div[contains(@class,'menu-group')]").first();
+      if (await group.count() > 0) {
+        const isOpen = await group.evaluate(el => el.classList.contains("open"));
+        if (!isOpen) {
+          await group.locator(".menu-group-btn").first().click();
+          await page.waitForTimeout(200);
+        }
+      }
+      await btn.scrollIntoViewIfNeeded();
+      await btn.click();
+      await page.waitForTimeout(300);
+    }
+
     // 05: Candidate Profile Modal
-    const firstCandLink = page.locator("#resumeTableBody .cand-name-btn, #resumeTableBody button.link-btn").first();
+    const firstCandLink = page.locator("#resumeTableBody .candidate-link").first();
     if (await firstCandLink.count() > 0) {
       await firstCandLink.click();
       await page.waitForTimeout(300);
@@ -172,8 +188,7 @@ async function run() {
     await page.waitForTimeout(200);
 
     // 07 & 08: Client Companies & Career Portal
-    await page.click('.submenu-item-btn[data-view="clientList"]');
-    await page.waitForTimeout(300);
+    await clickSidebarView("clientList");
     await snap("08-client-companies.png");
     await page.click("#tabBtnClientJobs");
     await page.waitForTimeout(300);
@@ -182,13 +197,12 @@ async function run() {
     await snap("07-career-portal-jobs.png");
 
     // 09: Interview Calendar
-    await page.click('.submenu-item-btn[data-view="interviewCalendar"]');
-    await page.waitForTimeout(300);
+    await clickSidebarView("interviewCalendar");
     const calVisible = await page.locator("#panel-interviewCalendar").evaluate(el => el.classList.contains("active"));
     recordCheck("Interview Calendar Panel", calVisible);
     await snap("09-interview-calendar.png");
 
-    // 10: Offer Letter & E-Sign Modal (via Demo Scenario 13 or direct function)
+    // 10: Offer Letter & E-Sign Modal (via direct function)
     await page.evaluate(() => {
       if (typeof openOfferLetterModal === "function" && Array.isArray(candidates) && candidates[0]) {
         openOfferLetterModal(candidates[0].id);
@@ -204,8 +218,7 @@ async function run() {
     }
 
     // 11: Consultant Business & Warranty Tracker
-    await page.click('.submenu-item-btn[data-view="recList"]');
-    await page.waitForTimeout(300);
+    await clickSidebarView("recList");
     if (await page.locator("#tabBtnCbWarranty").isVisible()) {
       await page.click("#tabBtnCbWarranty");
       await page.waitForTimeout(250);
@@ -213,14 +226,12 @@ async function run() {
     await snap("11-consultant-business-warranty.png");
 
     // 12: Data Analysis (Funnel & Monthly Inflow)
-    await page.click('.submenu-item-btn[data-view="pipelineReport"]');
-    await page.waitForTimeout(350);
+    await clickSidebarView("pipelineReport");
+    await page.waitForTimeout(100);
     await snap("12-data-analysis-funnel.png");
 
     // 13 & 14: Settings (Personal Mode -> Multi-User RBAC Mode)
-    await page.click('.submenu-item-btn[data-view="settings"]');
-    await page.waitForTimeout(300);
-    // Scroll Usage Mode card into view for a clean shot
+    await clickSidebarView("settings");
     await page.locator(".usage-mode-card").scrollIntoViewIfNeeded();
     await page.waitForTimeout(200);
     await snap("13-settings-personal-mode.png");
@@ -239,8 +250,7 @@ async function run() {
     recordCheck("Switch back to Personal Mode", backToPersonal);
 
     // 15: Audit Logs
-    await page.click('.submenu-item-btn[data-view="auditLogs"]');
-    await page.waitForTimeout(250);
+    await clickSidebarView("auditLogs");
     await snap("15-audit-logs.png");
 
     // Check Desktop overflow
