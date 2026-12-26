@@ -1,0 +1,133 @@
+{
+  "timestamp": "2026-12-26T12:54:23.008Z",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "checks": [
+    {
+      "name": "Default Personal Mode (Single SuperAdmin)",
+      "passed": true,
+      "details": "badge=true, roleSelect=false"
+    },
+    {
+      "name": "Resume Library populated with demo data",
+      "passed": true,
+      "details": "rows=7"
+    },
+    {
+      "name": "Bilingual Switcher (ID <-> EN)",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Notification Bell & Mark All Read",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Dark Mode Toggle",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Column Preset Ringkas / Lengkap",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Kanban Board Toggle",
+      "passed": false,
+      "details": ""
+    },
+    {
+      "name": "Candidate Profile Modal Open",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Add Candidate & CV Parser Modal",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Client Companies & Career Portal Subtabs",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Interview Calendar Panel",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Offer Letter & E-Sign Modal",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Switch to Multi-User RBAC Mode",
+      "passed": true,
+      "details": "users=5"
+    },
+    {
+      "name": "Switch back to Personal Mode",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Desktop 1440px Zero Horizontal Overflow",
+      "passed": true,
+      "details": "1440/1440"
+    },
+    {
+      "name": "Tablet 1024px Zero Horizontal Overflow",
+      "passed": true,
+      "details": "1024/1024"
+    },
+    {
+      "name": "Mobile 390px Zero Horizontal Overflow",
+      "passed": true,
+      "details": "390/390"
+    }
+  ],
+  "responsive": [
+    {
+      "viewport": "desktop-1440x900",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflow": false
+    },
+    {
+      "viewport": "tablet-1024x768",
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "overflow": false
+    },
+    {
+      "viewport": "mobile-390x844",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false
+    }
+  ],
+  "screenshots": [
+    "01-resume-lib-desktop-light.png",
+    "02-resume-lib-desktop-dark.png",
+    "03-resume-lib-compact.png",
+    "04-kanban-board.png",
+    "05-candidate-profile-modal.png",
+    "06-add-candidate-cv-parser.png",
+    "08-client-companies.png",
+    "07-career-portal-jobs.png",
+    "09-interview-calendar.png",
+    "10-offer-letter-esign.png",
+    "11-consultant-business-warranty.png",
+    "12-data-analysis-funnel.png",
+    "13-settings-personal-mode.png",
+    "14-settings-multiuser-rbac.png",
+    "15-audit-logs.png",
+    "16-tutorial-deck.png",
+    "17-tablet-resume-lib.png",
+    "18-mobile-resume-lib.png",
+    "19-mobile-sidebar.png"
+  ]
+}

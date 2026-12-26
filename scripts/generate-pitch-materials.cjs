@@ -449,7 +449,7 @@ async function generatePptx() {
 
     const phases = [
       { tag: "TAHAP 1 — AKTIF", title: "Personal & Solo Recruiter", desc: "Offline-First, zero biaya server, 100% privasi lokal, seluruh 12 modul ATS siap pakai harian & demo." },
-      { tag: "TAHAP 2 — B2B SETUP", title: "Tim Agensi & Perusahaan", desc: "Backend API + PostgreSQL, login Multi-User RBAC, S3 Private CV Storage, & Portal HR Klien eksklusif." },
+      { tag: "TAHAP 2 — VPS + GDRIVE", title: "nextkerja.my.id (Tim & Agensi)", desc: "Database PostgreSQL penuh di VPS + File Storage CV privat di Google Drive API, login Multi-User RBAC, & Portal HR Klien." },
       { tag: "TAHAP 3 — ENTERPRISE", title: "Skala SaaS & Otomasi AI", desc: "Multi-tenant, AI CV Matching, WhatsApp Business API, Email SMTP, & Google Calendar Sync dua arah." }
     ];
 
@@ -468,7 +468,7 @@ async function generatePptx() {
       x: 0.85, y: 5.95, w: 11.6, h: 0.45, align: "center",
       fontFace: "Calibri", fontSize: 17, bold: true, color: COLORS.LIME
     });
-    slide.addText("Live Demo: https://dandirayo.github.io/NextKerja/   •   Owner: AUL SuperAdmin", {
+    slide.addText("Domain Resmi: https://nextkerja.my.id   •   Owner: AUL SuperAdmin", {
       x: 0.85, y: 6.48, w: 11.6, h: 0.38, align: "center",
       fontFace: "Calibri", fontSize: 12, color: "94A3B8"
     });
@@ -562,7 +562,7 @@ async function generateDocx() {
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { after: 360 },
-      children: [new TextRun({ text: "Enterprise Applicant Tracking System (ATS) & Resume Library — Versi 3.0\nMode Default: Personal SuperAdmin (AUL SuperAdmin) + Multi-User RBAC Ready\nLive Demo: https://dandirayo.github.io/NextKerja/", size: 20, color: "5B6271" })]
+      children: [new TextRun({ text: "Enterprise Applicant Tracking System (ATS) & Resume Library — Versi 3.0\nMode Default: Personal SuperAdmin (AUL SuperAdmin) + Multi-User RBAC Ready\nDomain Resmi: https://nextkerja.my.id", size: 20, color: "5B6271" })]
     }),
 
     makeHeading("1. Ringkasan Eksekutif"),
@@ -630,7 +630,7 @@ async function generateDocx() {
         ["Proteksi XSS & Sanitasi", "escapeHtml() pada seluruh output dinamis, event delegation data-*, validasi URL https://, & penetralan formula CSV."],
         ["Hardening Server Lokal", "Bind 127.0.0.1, proteksi path traversal, blokir .git & file internal (403), header nosniff, SAMEORIGIN, COOP, Permissions-Policy."],
         ["Privasi CV & Backup", "Biner CV di IndexedDB lokal, backup/restore JSON tervalidasi skema (maks 15 MB)."],
-        ["Roadmap Upgrade Cloud", "Siap ditingkatkan ke Backend API + PostgreSQL/Supabase, Auth server (Argon2/JWT), & S3 Signed URL sesuai UU PDP No. 27/2022."]
+        ["Roadmap VPS + Google Drive", "Siap ditingkatkan ke https://nextkerja.my.id dengan Database PostgreSQL penuh di VPS, Auth server (Argon2/JWT), & File Storage CV privat via Google Drive API (UU PDP No. 27/2022)."]
       ]
     )
   ];

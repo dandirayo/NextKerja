@@ -1,271 +1,126 @@
-# PRD — Website ATS (Applicant Tracking System)
+# PRD v3.0 — NextKerja (Enterprise ATS & Resume Library)
+
+**Versi:** 3.0 (Production Offline-First + Personal SuperAdmin Mode + Multi-User RBAC Ready)  
+**Pemilik Produk:** `AUL SuperAdmin` (@dandirayo)  
+**URL Produksi / Demo:** `https://nextkerja.my.id` *(GitHub Pages mirror: `https://dandirayo.github.io/NextKerja/`)*  
+**Tanggal Pembaruan:** 2026-12-26
+
+---
+
+## 1. Ringkasan Eksekutif & Arah Produk
+
+**NextKerja** adalah sistem manajemen rekrutmen (*Applicant Tracking System*) dan pustaka resume (*Resume Library*) berstandar enterprise yang dirancang **Offline-First** (nol biaya server, data 100% privat di perangkat pengguna) namun siap ditingkatkan menjadi platform **Multi-User B2B / SaaS** untuk agensi rekrutmen dan tim HR.
+
+### Masalah Utama yang Diselesaikan
+1. **CV & Data Kandidat Tercecer**: Resume tersebar di WhatsApp, email, dan folder lokal tanpa pencarian terstruktur.
+2. **Pipeline Rekrutmen Tidak Terukur**: Status seleksi (screening, interview, offer, probation) sulit dipantau secara menyeluruh.
+3. **Risiko Rekomendasi Ganda (Double Submission)**: Kandidat yang sama diajukan ulang ke perusahaan klien yang sama atau oleh konsultan berbeda tanpa terdeteksi, merusak kredibilitas agensi.
+4. **Administrasi Manual Lambat**: Penjadwalan wawancara, pembuatan surat penawaran (*Offer Letter*), perhitungan komisi/garansi 90 hari, dan *outreach* WhatsApp/Email memakan waktu lama.
+
+### Peta Arah Produk (3 Tahap Strategis)
 
-Nov 16, 2026 · @dendiz
+```mermaid
+flowchart LR
+    T1["Tahap 1 (Saat Ini)\nPersonal SuperAdmin Mode\nOffline-First • Zero Server Cost\n100% Privasi Lokal"] --> T2["Tahap 2 (B2B / Agensi)\nMulti-User Cloud Deployment\nBackend Auth + PostgreSQL\nS3/R2 Private CV + Server RBAC"]
+    T2 --> T3["Tahap 3 (Enterprise SaaS)\nMulti-Tenant Subscription\nAI CV Matching + WA API\nWhite-Label Client Portal"]
+```
+
+| Tahap | Target Pengguna | Infrastruktur & Penyimpanan | Model Akses | Nilai Bisnis |
+| :--- | :--- | :--- | :--- | :--- |
+| **Tahap 1 (Aktif)** | Pemakaian pribadi / *solo recruiter* (`AUL SuperAdmin`) | Offline-First (`localStorage` + IndexedDB `CvFileDB`), GitHub Pages / `server.js` lokal | **Personal Mode (1 SuperAdmin)** secara default; *Multi-User RBAC Demo Mode* tersedia 1-klik di *Settings* | Zero biaya operasional, privasi penuh, siap dipakai harian & dipresentasikan ke klien |
+| **Tahap 2 (Upgrade B2B / VPS)** | Agensi rekrutmen & tim HR (5–50 orang) di **`nextkerja.my.id`** | Backend API + **PostgreSQL Full di VPS** (HTTPS Nginx/Caddy) + **Google Drive API** sebagai *private file storage* CV & backup DB harian | **Server-Side RBAC** (SuperAdmin, Manager, Consultant, Client HR) | Penawaran lisensi *custom setup* / instalasi eksklusif dengan biaya storage hemat |
+| **Tahap 3 (SaaS)** | Multi-agensi / *headhunter* | Multi-tenant cloud, integrasi WhatsApp Business API, Email SMTP, Google Calendar OAuth | Unlimited Tenant + White-Label Client Portal | Pendapatan berulang (*recurring subscription*) |
+
+---
+
+## 2. Mode Penggunaan & Matriks Hak Akses (Personal vs Multi-User)
+
+NextKerja mendukung dua mode operasional yang dapat diubah kapan saja melalui **Pengaturan → Mode Penggunaan**:
+
+1. **Mode Pribadi — Single SuperAdmin (Default)**
+   - Dirancang khusus untuk pemakaian pribadi oleh pemilik (`AUL SuperAdmin`).
+   - Header tampil bersih dengan lencana **`Pribadi • SuperAdmin`** (tanpa dropdown *Role Switcher* dan tanpa akun dummy lain).
+   - Kendali penuh (*Full Control*) atas seluruh 8 modul, 14 modal kerja, backup JSON, dan manajemen master data.
+2. **Mode Multi-User RBAC (Aktifkan Kapan Saja untuk Tim / Demo Klien)**
+   - Mengaktifkan *Role Switcher* di header beserta 4 peran terisolasi:
+
+| Peran (Role) | Identitas Preset | Cakupan Hak Akses |
+| :--- | :--- | :--- |
+| **Super Admin** | `USR-AUL` (`AUL SuperAdmin`) | **Full Control**: Seluruh modul rekrutmen, manajemen pengguna, master data, kebijakan agensi, audit log, backup/restore JSON, dan reset database. |
+| **Team Manager** | `USR-02` (`Budi Hartono`) | Supervisi pipeline tim, persetujuan rekomendasi lintas konsultan (Rule 4), blacklist kandidat (Kode 91), ekspor CSV, dan analitik penuh. |
+| **Consultant / Recruiter** | `USR-01` (`Rina Wijaya`), `USR-03` (`Hendra Kusuma`) | Input/edit kandidat, unggah & parsing CV, ajukan rekomendasi klien, jadwalkan interview, buat Offer Letter, dan *outreach* WhatsApp/Email. |
+| **Client HR Portal** | `USR-04` (`David Chen — alauda`) | **Portal Terisolasi**: Hanya melihat kandidat yang direkomendasikan ke perusahaannya. Catatan internal, analitik, pengaturan, & aksi massal disembunyikan. Tersedia tombol 1-klik *Approve Interview* & *Reject CV*. |
+
+---
+
+## 3. Alur Operasional End-to-End (User Flow)
+
+```mermaid
+flowchart TD
+    A["1. Akuisisi Kandidat\n(Form Tambah + Smart CV Parser / Impor CSV / Career Portal)"] --> B["2. Pustaka Resume (Resume Lib)\nStatus 0 (New) • 12 Kolom / Ringkas 5 Kolom"]
+    B --> C["3. Kurasi & Rekomendasi Klien\nEvaluasi 6 Aturan Anti-Duplikasi\nStatus 10 (Recommended) → 11 (Reviewing) → 12 (CV Pass)"]
+    C --> D["4. Penjadwalan Wawancara\nKalender Bulanan/Agenda + Ekspor .ICS\nStatus 20 → 21 → 22"]
+    D --> E["5. Offer Letter & E-Signature\nSurat Penawaran Resmi + Tanda Tangan Digital\nStatus 30 → 31 (Auto-Close Paralel ke 90)"]
+    E --> F["6. Penempatan & Garansi 90 Hari\nEstimasi Fee 18% + Status Invoice\nStatus 40 (Entry) → 41 (Passed Probation)"]
+    C & D & E & F -. "Ditolak / Gagal / Mundur / Blacklist" .-> G["Pool Gagal (19, 29, 39, 49, 90, 91)\nWajib Alasan & Tercatat di Audit Log"]
+```
+
+---
+
+## 4. Spesifikasi Modul & Fitur Lengkap (8 Panel + 14 Modal)
+
+| # | Modul / Halaman | Fitur Inti yang Terimplementasi |
+|---:|---|---|
+| 1 | **Pustaka Resume (`Resume Lib`)** | Tabel 12 kolom dengan preset **Ringkas (5 kolom)** & **Lengkap (12 kolom)**, pencarian nama & kata kunci (*debounced* 200ms), filter lanjutan RL-06 (kebangsaan, gender, usia, pendidikan, bahasa, masa kerja, posisi, perusahaan, rentang tanggal, konsultan), 8 tab tahapan pipeline, pengurutan multi-kolom, paginasi, seleksi massal (*Batch Recommend, Batch Tag, Batch Archive*), serta sinkronisasi filter ke URL (`RL-07`). |
+| 2 | **Papan Kanban Visual** | Tampilan drag-and-drop & keyboard-accessible lintas 7 kolom pipeline untuk memindahkan status kandidat secara visual dengan guard anti-downgrade. |
+| 3 | **Detail Profil Kandidat (4 Sub-Tab)** | Ringkasan & Kontak (`DK-01`), Editor Inline Pengalaman & Pendidikan (`DK-02`), Pratinjau CV PDF/Teks + Multi-Versi CV di IndexedDB (`DK-03`), Riwayat Rekomendasi & Transisi Status Tervalidasi (`DK-04`), Linimasa Aktivitas (`DK-05`), serta Tag & Catatan Internal (`DK-06`). |
+| 4 | **Smart CV Upload & Auto-Fill Parser** | Mendukung `.PDF`, `.DOCX`, `.DOC`, `.TXT`, `.MD`, `.RTF` secara offline. Pemisahan seksi otomatis (*Header, Summary, Education, Experience, Skills, Languages*), deteksi jenjang D3/D4/S1/S2/S3 + status kelulusan, dan kalkulasi lama pengalaman akurat. |
+| 5 | **Perusahaan Klien & Career Portal** | Direktori perusahaan mitra, manajemen lowongan kerja klien (`+ Post Job Order`, edit, hapus), pencarian lowongan publik, dan formulir lamaran mandiri yang langsung masuk ke Resume Lib (Status 0). |
+| 6 | **Kalender Wawancara & `.ICS`** | Tampilan Kalender Bulanan (*Google Calendar style*) & daftar Agenda, tautan Google Meet/Zoom tervalidasi (`https://`), ekspor kalender standar RFC-5545 (`.ics`), serta guard anti-downgrade status. |
+| 7 | **Offer Letter & E-Signature** | Generator Surat Penawaran Kerja resmi siap cetak/PDF, tabel kompensasi lengkap, tanda tangan digital (*E-Signature*) & tanggal mulai kerja wajib (Kode 31) yang otomatis menawarkan penutupan rekomendasi paralel (Kode 90). |
+| 8 | **Bisnis Konsultan & Garansi 90 Hari** | Rekap rekomendasi per konsultan, *Leaderboard*, serta **Placement Fee & 90-Day Warranty Tracker** (kalkulasi otomatis fee agensi default 18%, jatuh tempo garansi 90 hari, status invoice, dan transisi cepat Kode 40 → 41/49). |
+| 9 | **Outreach Hub (WhatsApp & Email)** | Template pesan otomatis (undangan interview, update status, follow-up offer) dengan tautan langsung `wa.me` dan `mailto:`. |
+| 10 | **Analisis Data & Log Audit** | Grafik Funnel Konversi (`DA-01`), tren *Monthly Talent Inflow* (`DA-02`), rincian kode gagal, distribusi perusahaan & konsultan (`DA-04`), ekspor CSV aman (anti-formula injection), serta **Audit Log** kronologis setiap aksi penting. |
+| 11 | **Pengaturan & Tata Kelola (`Settings`)** | Toggle **Mode Pribadi vs Multi-User RBAC**, Manajemen Pengguna (`PG-01`), Kamus Master Data (Perusahaan, Posisi, Bahasa, Negara, Kamus 17 Kode Status `PG-02`), Kebijakan Agensi (*Duplicate Window* & *Fee Rate*), serta **Backup & Restore JSON** tervalidasi. |
+| 12 | **Dek Presentasi & Panduan (`tutorial.html`)** | Halaman panduan interaktif & 18 skenario demo terotomasi untuk presentasi langsung ke klien. |
+
+---
+
+## 5. Kamus 17 Kode Status & 6 Aturan Rekomendasi
+
+- **17 Kode Status Dua Digit**: `0` (New), `10–11` (Pending), `12` (Original Resume Pass), `20–22` (Interview), `30–31` (Offer), `40–41` (Entry/Probation), serta kode gagal `19, 29, 39, 49, 90, 91 (Blacklist)`.
+- **6 Aturan Bisnis (`evaluateRecRepeatRules`)**:
+  1. Blokir rekomendasi aktif duplikat (perusahaan + posisi sama).
+  2. Blokir kandidat yang sedang *Entry / Passed Probation* (`40`/`41`).
+  3. Wajib justifikasi jika pernah gagal (`19`/`29`/`39`) di perusahaan sama dalam jendela waktu (default 6 bulan).
+  4. Wajib persetujuan Manajer jika diajukan konsultan berbeda ke perusahaan sama dalam jendela waktu.
+  5. Izinkan siklus baru jika sudah melewati jendela waktu (default 6 bulan).
+  6. Izinkan rekomendasi paralel ke perusahaan berbeda selama belum mencapai penempatan (`40`/`41`).
+
+*(Rincian teknis skema data & fungsi lihat [docs/core.md](./core.md)).*
+
+---
 
-> [!NOTE]
-> **Status Implementasi Aktual (Versi 2.2)**: Dokumen di bawah ini adalah spesifikasi produk awal (baseline MVP). Fitur pasca-MVP seperti *Portal Lamaran Publik, CV Parser Section-Aware, Kalender Wawancara `.ics`, Offer Letter E-Signature, Papan Kanban, Pelacak Garansi 90 Hari, & Dark Mode* **telah selesai diimplementasikan**. Antarmuka aktif saat ini memakai **dwibahasa (`Indonesia` & `English`)**, **12 kolom standar** (dengan preset *Ringkas* 5 kolom), serta **Multi-Role Switcher** di header. Rincian teknis terbaru mengacu pada [docs/core.md](./core.md) dan [README.md](../README.md).
+## 6. Keamanan Website, Privasi Data & Kinerja
 
-## Ringkasan produk
+| Aspek | Implementasi Aktual (Terverifikasi) | Catatan Upgrade Tahap 2 (Multi-User Cloud) |
+| :--- | :--- | :--- |
+| **Content Security Policy (CSP)** | Strict CSP aktif di `index.html` & `server.js`: `script-src 'self' https://cdnjs.cloudflare.com` (**0 inline `onclick`**, **0 inline `<script>`**). | Pertahankan CSP ketat + tambah `nonce` jika perlu skrip dinamis server. |
+| **Proteksi XSS & Sanitasi** | Seluruh input/rendering memakai `escapeHtml()`, event delegation `data-*`, validasi URL `https?://`, validasi prefix `data:application/pdf;base64,`, dan penetralan formula CSV (`=`, `+`, `-`, `@`). | Tambah sanitasi & validasi skema server-side (Zod/Joi). |
+| **Hardening Server Lokal** | `server.js` bind ke `127.0.0.1`, hanya `GET`/`HEAD`, proteksi path traversal, blokir dotfiles & file internal (`/.git`, `/server.js`, `/package.json`), header `nosniff`, `SAMEORIGIN`, `no-referrer`, `Permissions-Policy`, `COOP`. | Deploy di balik HTTPS/TLS reverse proxy (Cloudflare/Nginx) + HSTS. |
+| **Penyimpanan & Privasi CV** | Biner CV disimpan di IndexedDB lokal (`NextKerjaFileDB`), tidak disimpan sebagai base64 di `localStorage`. Data tidak pernah dikirim ke server pihak ketiga. | Migrasi ke S3/R2 privat dengan *Pre-Signed URL* kedaluwarsa 5 menit + kepatuhan UU PDP No. 27/2022. |
+| **Autentikasi & RBAC** | Mode Pribadi berjalan lokal tanpa login; Mode Multi-User mensimulasikan RBAC untuk operasional tim lokal/demo. | Tambahkan autentikasi server (Argon2/bcrypt, HTTP-only session cookie, RBAC middleware di API). |
+| **Aksesibilitas & Responsif** | WCAG AA+ contrast (Light/Dark/OS Auto), `:focus-visible` kontras tinggi, navigasi keyboard, serta responsif di Desktop (`1440px`), Tablet/DeX (`1024px`), dan Mobile (`390px`) tanpa *horizontal overflow*. | — |
 
-Versi pertama (MVP) adalah website ATS untuk agensi rekrutmen: konsultan menyimpan CV kandidat di satu bank resume, menggerakkan kandidat lewat status rekrutmen, dan merekomendasikan kandidat ke perusahaan klien. Tampilan dan alur mengikuti layar **Resume Lib** pada referensi (GSrecruit).
+---
 
-**Masalah yang diselesaikan**
+## 7. Galeri Screenshot Per Halaman
 
-- CV kandidat tersebar di email, WhatsApp, dan folder pribadi, sehingga sulit dicari ulang.
-- Status tiap kandidat (baru, diproses, interview, gagal, masuk kerja) tidak tercatat di satu tempat.
-- Riwayat "kandidat ini sudah pernah dikirim ke klien mana" tidak terlacak, sehingga terjadi rekomendasi ganda.
+Seluruh screenshot aktual hasil verifikasi Chromium disimpan di folder [`docs/screenshots/`](./screenshots/):
 
-**Tujuan MVP**
-
-1. Semua CV kandidat bisa diunggah, dicari, dan diunduh dari satu halaman.
-2. Setiap kandidat punya status yang jelas dan riwayat perubahannya.
-3. Setiap rekomendasi kandidat ke perusahaan klien tercatat, dan rekomendasi ganda terdeteksi.
-4. Antarmuka tersedia dalam Bahasa Inggris dan Mandarin (sesuai toggle di referensi), dengan opsi Bahasa Indonesia.
-
-**Di luar cakupan MVP** (bisa masuk fase berikutnya): portal lamaran publik untuk kandidat, parsing CV otomatis dengan AI, integrasi job board (LinkedIn, JobStreet), penjadwalan interview dengan kalender, dan e-signature kontrak.
-
-## Pengguna dan role
-
-**Mode Implementasi: Single-User Full Control (Super Admin)**
-Sistem saat ini dikonfigurasikan untuk penggunaan personal/internal tunggal dengan kendali penuh (*Full Control*). Seluruh modul, pengaturan, database kandidat, portal lowongan, kalender wawancara, pelacak garansi/penempatan, analitik, dan log audit dipegang oleh satu akun pengguna:
-- **Nama Akun**: `AUL SuperAdmin`
-- **Role**: `superadmin` (*Super Admin / Full Control*)
-- **Cakupan Akses**: Tidak terbatas (bisa mengakses, menginput, mengedit, menghapus, mengunduh, mengekspor, serta mengonfigurasi seluruh modul tanpa batasan).
-
-Meskipun sistem beroperasi dalam mode satu pengguna (*Single-User Mode*), fondasi arsitektur role enterprise tetap dipertahankan untuk fleksibilitas jangka panjang:
-
-| Role | Identitas Default | Hak Akses |
-| --- | --- | --- |
-| **Super Admin** | `AUL SuperAdmin` | **Full Control**: Kelola kandidat, posting lowongan kerja klien, edit/hapus lowongan, atur jadwal wawancara, buat offer letter & e-sign, kelola kamus master data (perusahaan, posisi, bahasa, negara), atur user, dan ekspor seluruh analitik CSV. |
-| Manajer | *(Arsitektur Multi-User)* | Monitoring pipeline tim, persetujuan lintas konsultan, ekspor data, analitik. |
-| Konsultan (Recruiter) | *(Arsitektur Multi-User)* | Tambah/edit kandidat, unduh resume, ajukan rekomendasi klien, outreach WhatsApp/Email. |
-| Klien Portal | *(Arsitektur Multi-User)* | Portal khusus perwakilan klien (misal: HR alauda) untuk mereview dan approve/reject CV. |
-
-Setiap aksi penting (ubah status, rekomendasi, unduh CV, hapus) dicatat di log audit beserta pelaku dan waktunya.
-
-## Struktur menu dan navigasi
-
-Tata letak mengikuti referensi: sidebar gelap di kiri, header tipis di atas, area konten putih di kanan.
-
-**Sidebar (bisa dilipat lewat ikon ☰ di header)**
-
-1. Talent Management
-   - Resume Lib (bank resume kandidat) — halaman utama MVP
-2. Consultant Business
-   - Daftar rekomendasi saya, target dan pencapaian konsultan
-3. Data Analysis
-   - Dashboard statistik kandidat dan rekomendasi
-4. Pengaturan (hanya Super Admin): pengguna, role, master data
-
-**Header kanan**
-
-- Toggle bahasa Chinese / English (diusulkan ditambah Bahasa Indonesia)
-- Ikon lonceng notifikasi dengan badge jumlah belum dibaca
-- Ikon kedua di sebelah lonceng (fungsinya belum jelas dari gambar, lihat Pertanyaan terbuka)
-- Toggle mode terang / gelap
-- Avatar pengguna: profil, ganti kata sandi, logout
-
-**Bar navigasi halaman** di bawah header: tombol kembali, muat ulang, dan beranda.
-
-## Modul Resume Lib (bank resume)
-
-Resume Lib adalah halaman kerja utama: satu tabel kandidat dengan pencarian di atas, tab status, dan tombol aksi per baris.
-
-### Pencarian dan filter
-
-| ID | Elemen | Perilaku |
-| --- | --- | --- |
-| RL-01 | Kolom Candidate Name | Cari sebagian nama, tidak peka huruf besar/kecil |
-| RL-02 | Kolom Key word | Cari teks bebas di posisi, perusahaan, skill, dan isi CV (jika CV bisa dibaca teksnya) |
-| RL-03 | Dropdown State | Filter status kandidat (daftar sama dengan tab status) |
-| RL-04 | Tombol Search | Jalankan pencarian dengan semua isian yang terisi (logika AND) |
-| RL-05 | Tombol Search All | Kosongkan semua filter dan tampilkan semua kandidat |
-| RL-06 | Tombol "Tampilkan pencarian lanjutan" | Buka panel filter tambahan: kewarganegaraan, gender, rentang usia, pendidikan, bahasa, rentang lama pengalaman, posisi, perusahaan rekomendasi, rentang tanggal masuk, konsultan pemilik |
-| RL-07 | Simpan filter di URL | Hasil pencarian bisa dibagikan lewat link dan tetap sama setelah muat ulang |
-
-### Tab status
-
-Tab: **All, New, Pending, Original resume pass, Interview, Offer, Failed, Entry**. Setiap tab memfilter berdasarkan kelompok kode status (lihat Daftar kode status); Offer adalah tab tambahan dari referensi. Titik merah pada tab menandai ada kandidat yang baru masuk tab itu dan belum dilihat pengguna.
-
-### Pengaturan kolom ("Tampilkan kolom")
-
-Multi-select berisi semua kolom; Candidate selalu tampil. Pilihan kolom disimpan per pengguna. Default 13 kolom seperti referensi.
-
-### Tabel kandidat
-
-| Kolom | Isi | Bisa diurutkan |
-| --- | --- | --- |
-| Candidate | Nama, berupa link ke detail kandidat | Ya |
-| Nationality | Kewarganegaraan | Ya |
-| Status | Badge kode status dua digit (0 = belum pernah direkomendasikan); warna per tahap, merah untuk kode gagal | Ya |
-| Gender | Laki-laki / Perempuan | Tidak |
-| Age | Dihitung otomatis dari tanggal lahir | Ya |
-| Education | Jenjang pendidikan terakhir | Ya |
-| Language | Daftar bahasa yang dikuasai, dipisah koma | Tidak |
-| Year of service | Total lama pengalaman kerja (tahun) | Ya |
-| Recommended Position | Posisi yang direkomendasikan terakhir | Tidak |
-| Recommended Company | Perusahaan klien yang direkomendasikan terakhir | Tidak |
-| Entry time | Waktu data kandidat dibuat, format YYYY-MM-DD HH:mm:ss | Ya (default terbaru di atas) |
-| Operation | Tombol aksi | — |
-
-Tabel memakai paginasi (10/20/50 baris per halaman) dan menampilkan total hasil. Sel kosong ditampilkan kosong, bukan "null".
-
-### Aksi per baris (kolom Operation)
-
-| ID | Tombol | Perilaku |
-| --- | --- | --- |
-| RL-10 | Download Resume | Unduh file CV asli (PDF/DOCX). Jika kandidat punya beberapa versi CV, unduh versi terbaru. Aksi dicatat di log |
-| RL-11 | Recommended Repeat | Cek riwayat rekomendasi kandidat ke perusahaan yang dipilih sesuai Aturan rekomendasi ganda. Tampilkan peringatan berisi daftar rekomendasi sebelumnya (perusahaan, posisi, konsultan, tanggal, status), lalu blokir, minta alasan, atau minta persetujuan Manajer sesuai aturan |
-| RL-12 | Recommended List | Buka panel samping berisi seluruh riwayat rekomendasi kandidat ini, plus tombol "Rekomendasikan ke perusahaan baru" |
-
-### Tambah dan impor kandidat
-
-- RL-20 Tombol **Tambah kandidat**: form data diri + unggah CV (maks. 10 MB, PDF/DOC/DOCX).
-- RL-21 **Cek duplikat** saat simpan: nama + tanggal lahir, email, atau nomor telepon yang sama memunculkan peringatan.
-- RL-22 **Impor massal** dari Excel/CSV dengan template yang bisa diunduh, plus laporan baris yang gagal.
-- RL-23 **Ekspor** hasil pencarian ke Excel (hanya Manajer dan Super Admin).
-
-## Modul pendukung
-
-### Detail kandidat (klik nama)
-
-- DK-01 Profil: nama, foto, kewarganegaraan, gender, tanggal lahir, kontak (email, telepon, WhatsApp), domisili, pendidikan, bahasa beserta level, lama pengalaman, ekspektasi gaji, gaji saat ini, ketersediaan mulai kerja.
-- DK-02 Riwayat kerja dan pendidikan (bisa lebih dari satu baris).
-- DK-03 Pratinjau CV langsung di browser, plus daftar versi CV.
-- DK-04 Ubah kode status per rekomendasi lewat dropdown yang hanya menampilkan langkah sah berikutnya; alasan wajib untuk kode gagal (x9) dan 90.
-- DK-05 Linimasa aktivitas: perubahan status, rekomendasi, catatan konsultan, unduhan CV.
-- DK-06 Catatan internal dan tag bebas (misal "siap relokasi", "bahasa Mandarin fasih").
-
-### Rekomendasi kandidat
-
-- RK-01 Konsultan memilih perusahaan klien dan posisi (dari master data), lalu mengirim rekomendasi.
-- RK-02 Satu kandidat bisa direkomendasikan ke beberapa perusahaan sekaligus. Tiap rekomendasi menyimpan kodenya sendiri, dan badge kandidat dihitung otomatis darinya (lihat Satu badge per kandidat).
-- RK-03 Rekomendasi ganda dicek per perusahaan dengan jangka 6 bulan (lihat Aturan rekomendasi ganda).
-- RK-04 Kolom Recommended Position dan Recommended Company di tabel menampilkan rekomendasi terakhir.
-
-### Consultant Business
-
-- CB-01 Daftar rekomendasi milik konsultan yang login, dengan filter status dan perusahaan.
-- CB-02 Ringkasan pencapaian: jumlah kandidat baru, rekomendasi, interview, dan Entry per bulan.
-- CB-03 Manajer bisa melihat semua konsultan dan membandingkannya.
-
-### Data Analysis
-
-- DA-01 Funnel kandidat per tahap: New → Pending → Original resume pass → Interview → Entry, dengan angka Failed per tahap.
-- DA-02 Jumlah kandidat baru per minggu/bulan.
-- DA-03 Sebaran kandidat per kewarganegaraan, pendidikan, bahasa, dan posisi.
-- DA-04 Rekomendasi dan Entry per perusahaan klien dan per konsultan.
-- DA-05 Filter rentang tanggal dan ekspor ke Excel.
-
-### Notifikasi
-
-- NT-01 Lonceng di header: kandidat baru di-assign, status rekomendasi berubah, peringatan rekomendasi ganda.
-- NT-02 Klik notifikasi membuka detail kandidat terkait dan menandainya terbaca.
-
-### Bahasa dan tampilan
-
-- BH-01 Semua label antarmuka tersedia dalam English dan Chinese; pilihan disimpan per pengguna.
-- BH-02 Data kandidat (nama, posisi) tidak diterjemahkan, ditampilkan apa adanya.
-- BH-03 Mode terang dan gelap.
-
-### Pengaturan (Super Admin)
-
-- PG-01 Kelola pengguna: tambah, nonaktifkan, reset kata sandi, atur role.
-- PG-02 Master data: perusahaan klien, posisi, status, jenjang pendidikan, bahasa, negara.
-
-## Kode status dan aturan rekomendasi (keputusan)
-
-Setiap kandidat punya **satu kode status dua digit** yang tampil di badge tabel. Digit pertama = tahap, digit kedua = langkah di dalam tahap, dan angka 9 di belakang = gagal di tahap itu. Kode hanya bisa maju ke langkah sah berikutnya; mundur hanya oleh Manajer dan tercatat di log. Nomor yang belum dipakai (13–18, 23–28, dst.) dicadangkan agar tahap baru bisa ditambah tanpa mengubah kode lama.
-
-### Daftar kode status
-
-| Kode | Nama | Tab | Arti | Diubah oleh |
-| --- | --- | --- | --- | --- |
-| 0 | New | New | Kandidat baru, belum pernah direkomendasikan ke perusahaan mana pun | Otomatis saat kandidat dibuat |
-| 10 | Direkomendasikan | Pending | CV sudah dikirim ke klien, menunggu respons | Otomatis saat rekomendasi dibuat |
-| 11 | Ditinjau klien | Pending | Klien mengonfirmasi sedang meninjau CV | Konsultan |
-| 12 | CV lolos | Original resume pass | Klien menyetujui CV untuk lanjut | Konsultan |
-| 19 | CV ditolak | Failed | Klien menolak CV | Konsultan, alasan wajib |
-| 20 | Interview dijadwalkan | Interview | Tanggal interview sudah ditetapkan | Konsultan, tanggal wajib |
-| 21 | Lolos interview awal | Interview | Lolos interview pertama (HR) | Konsultan |
-| 22 | Interview final | Interview | Interview dengan user atau manajer klien | Konsultan |
-| 29 | Gagal interview | Failed | Tidak lolos di interview mana pun | Konsultan, alasan wajib |
-| 30 | Offer diajukan | Offer | Klien mengirim penawaran kerja | Konsultan |
-| 31 | Offer diterima | Offer | Kandidat menerima penawaran | Konsultan, tanggal mulai kerja wajib |
-| 39 | Offer batal / ditolak | Failed | Kandidat menolak atau klien membatalkan penawaran | Konsultan, alasan wajib |
-| 40 | Mulai bekerja | Entry | Kandidat sudah masuk hari pertama | Konsultan |
-| 41 | Lulus probation | Entry | Lolos masa percobaan; masa garansi penempatan selesai | Konsultan |
-| 49 | Gagal probation / resign | Failed | Keluar selama masa percobaan | Konsultan, alasan wajib |
-| 90 | Kandidat mundur | Failed | Kandidat menarik diri di tahap mana pun | Konsultan, alasan wajib |
-| 91 | Blacklist | Failed | Tidak boleh direkomendasikan lagi ke perusahaan mana pun | Manajer saja |
-
-Tab **Offer** adalah tambahan dari referensi. Tanpa tab ini, kandidat yang sudah ditawari kerja tercampur dengan yang masih interview, padahal di tahap ini kandidat paling sering mundur.
-
-### Satu badge per kandidat, dihitung otomatis
-
-Sesuai keputusan, status kandidat dan status rekomendasi digabung menjadi satu angka di badge. Supaya riwayat tidak hilang, kode tetap disimpan di setiap rekomendasi, lalu server menghitung badge kandidat dengan aturan ini:
-
-1. Belum pernah direkomendasikan → **0**.
-2. Ada rekomendasi yang masih berjalan → kode **paling maju** di antara rekomendasi yang berjalan. Contoh: Andi di Alauda 21 dan di Midea 12 → badge **21**.
-3. Semua rekomendasi sudah selesai → kode rekomendasi yang **terakhir berubah**.
-4. Kode 91 (Blacklist) selalu menang atas aturan lain.
-5. Saat satu rekomendasi mencapai 31 (offer diterima), sistem menawarkan menutup rekomendasi lain yang masih berjalan dengan kode 90.
-
-Badge tidak bisa diubah manual. Konsultan mengubah kode lewat rekomendasinya, dan badge ikut berubah.
-
-### Aturan rekomendasi ganda (Recommended Repeat)
-
-Pengecekan dilakukan **per perusahaan**, bukan per posisi. Alasannya: kolom di referensi adalah Recommended Company, dan di agensi rekrutmen kepemilikan kandidat serta fee biasanya dihitung per perusahaan klien.
-
-| Kondisi | Tindakan sistem |
-| --- | --- |
-| Kandidat berkode 91 Blacklist | Diblokir untuk semua perusahaan |
-| Perusahaan + posisi sama, rekomendasi sebelumnya masih berjalan | Diblokir; tampil rekomendasi yang sedang berjalan |
-| Perusahaan sama, oleh konsultan lain, dalam 6 bulan terakhir | Peringatan berisi nama konsultan pertama; perlu persetujuan Manajer sebelum terkirim |
-| Perusahaan sama (posisi apa pun), dalam 6 bulan terakhir | Peringatan + alasan wajib, tercatat di log |
-| Kandidat sedang berkode 31 atau 40 | Peringatan + alasan wajib |
-| Selain di atas | Bebas |
-
-Jangka 6 bulan disimpan sebagai pengaturan yang bisa diubah Super Admin.
-
-## Model data inti
-
-Delapan entitas utama cukup untuk MVP. Nama tabel masih usulan.
-
-| Entitas | Field utama | Relasi |
-| --- | --- | --- |
-| users | id, nama, email, password\_hash, role, bahasa\_ui, aktif | 1 user → banyak kandidat (pemilik) dan rekomendasi |
-| candidates | id, nama, kewarganegaraan, gender, tanggal\_lahir, email, telepon, pendidikan, lama\_pengalaman, status\_code (dihitung server), owner\_id, created\_at | 1 kandidat → banyak CV, bahasa, rekomendasi, aktivitas |
-| candidate\_languages | candidate\_id, bahasa, level | Banyak ke satu kandidat |
-| resumes | id, candidate\_id, file\_path, nama\_file, ukuran, versi, uploaded\_by, uploaded\_at | Banyak ke satu kandidat |
-| companies | id, nama, industri, kontak, aktif | 1 perusahaan → banyak posisi dan rekomendasi |
-| positions | id, company\_id, nama\_posisi, aktif | Banyak ke satu perusahaan |
-| recommendations | id, candidate\_id, company\_id, position\_id, consultant\_id, status\_code, alasan, approved\_by, catatan, created\_at | Inti pengecekan Recommended Repeat |
-| activity\_logs | id, entity, entity\_id, aksi, data\_lama, data\_baru, user\_id, created\_at | Log audit semua perubahan |
-
-Usia tidak disimpan, melainkan dihitung dari tanggal lahir agar tidak basi. Daftar kode disimpan di tabel master statuses (kode, nama EN/ZH/ID, tab, is\_gagal, is\_final) agar label bisa diterjemahkan. candidates.status\_code diperbarui server setiap kali rekomendasi berubah, lewat satu fungsi di database, bukan diisi dari tampilan.
-
-## Kebutuhan non-fungsional
-
-| Aspek | Target |
-| --- | --- |
-| Kinerja | Pencarian dan pindah halaman tabel < 2 detik untuk 50.000 kandidat |
-| Perangkat | Desktop (utama, lebar ≥ 1280 px); tablet dan HP bisa dipakai untuk melihat data |
-| Browser | Chrome, Edge, Firefox, Safari versi terbaru |
-| Keamanan | HTTPS, kata sandi di-hash, sesi kedaluwarsa setelah 8 jam tidak aktif, hak akses dicek di server (bukan hanya disembunyikan di tampilan) |
-| Data pribadi | File CV disimpan privat; link unduhan sementara (berlaku beberapa menit); mengikuti UU PDP Indonesia No. 27/2022 |
-| Audit | Semua perubahan status, rekomendasi, unduhan, dan penghapusan tercatat |
-| Hapus data | Hapus kandidat bersifat soft delete; hapus permanen hanya Super Admin |
-| Backup | Backup database dan file CV harian, disimpan minimal 30 hari |
-| Zona waktu | Disimpan dalam UTC, ditampilkan sesuai zona waktu pengguna (default Asia/Jakarta) |
-
-## Prioritas rilis dan kriteria penerimaan
-
-| Prioritas | Fitur | Selesai jika |
-| --- | --- | --- |
-| P0 (MVP) | Login, role, Resume Lib (RL-01 s.d. RL-12), tambah kandidat + unggah CV, detail kandidat, ubah status, rekomendasi | Konsultan bisa menambah kandidat, mencarinya kembali, mengubah status, merekomendasikan, dan mengunduh CV-nya |
-| P0 (MVP) | Recommended Repeat | Enam kondisi di tabel Aturan rekomendasi ganda berperilaku sesuai tabel, dan badge kandidat berubah otomatis mengikuti rekomendasi |
-| P0 (MVP) | Bahasa English/Chinese | Semua label berganti saat toggle ditekan, tanpa muat ulang halaman |
-| P1 | Pencarian lanjutan, pengaturan kolom, impor/ekspor Excel, cek duplikat | Filter gabungan menghasilkan data yang benar; impor 1.000 baris selesai dengan laporan gagal |
-| P1 | Consultant Business, notifikasi | Konsultan melihat pencapaian bulanannya; notifikasi muncul untuk perubahan status rekomendasi |
-| P2 | Data Analysis, mode gelap, portal klien | Angka dashboard cocok dengan hitungan manual dari tabel |
+- **Resume Lib (Desktop Light & Dark)**: `01-resume-lib-desktop-light.png`, `02-resume-lib-desktop-dark.png`, `03-resume-lib-compact.png`
+- **Kanban & Profil Kandidat**: `04-kanban-board.png`, `05-candidate-profile-modal.png`, `06-add-candidate-cv-parser.png`
+- **Portal Lowongan & Klien**: `07-career-portal-jobs.png`, `08-client-companies.png`
+- **Kalender, Offer Letter & Garansi**: `09-interview-calendar.png`, `10-offer-letter-esign.png`, `11-consultant-business-warranty.png`
+- **Analitik, Pengaturan & Audit Log**: `12-data-analysis-funnel.png`, `13-settings-personal-mode.png`, `14-settings-multiuser-rbac.png`, `15-audit-logs.png`
+- **Presentasi & Tampilan Responsif**: `16-tutorial-deck.png`, `17-tablet-resume-lib.png`, `18-mobile-resume-lib.png`, `19-mobile-sidebar.png`

@@ -143,7 +143,7 @@ async function run() {
     // 04: Visual Kanban Board
     await page.click("#headerKanbanToggleBtn");
     await page.waitForTimeout(300);
-    const kanbanVisible = await page.locator("#kanbanBoardView").isVisible();
+    const kanbanVisible = await page.locator("#resumeKanbanContainer").isVisible();
     recordCheck("Kanban Board Toggle", kanbanVisible);
     await snap("04-kanban-board.png");
     // Toggle back to Table

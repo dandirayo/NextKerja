@@ -65,9 +65,9 @@ Fungsi `evaluateRecRepeatRules(candidate, targetCompany, targetPosition, current
 
 ---
 
-## 4. Hak Akses Berbasis Peran (Role-Based Access Control / RBAC)
+## 4. Mode Penggunaan & Hak Akses Berbasis Peran (RBAC)
 
-Sistem mendukung multi-role dinamis dengan proteksi akun aktif:
+Sistem berjalan secara default pada **Mode Pribadi (`usageMode: "personal"`)** dengan 1 akun tunggal **`AUL SuperAdmin`** (header bersih tanpa *Role Switcher*), dan dapat dialihkan ke **Mode Multi-User RBAC (`usageMode: "multiuser"`)** 1-klik melalui **Settings → Mode Penggunaan**:
 
 | Peran (Role) | Pengguna Default | Hak Akses & Pembatasan Khusus |
 | :--- | :--- | :--- |

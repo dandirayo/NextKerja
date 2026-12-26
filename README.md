@@ -4,10 +4,11 @@ Sistem manajemen rekrutmen konsultan dan pustaka resume (*Applicant Tracking Sys
 
 ---
 
-## Fitur Utama (Versi 2.2)
+## Fitur Utama (Versi 3.0)
 
-1. **Default SuperAdmin (`AUL SuperAdmin`) + Multi-Role RBAC Switcher**:
-   - Berjalan langsung sebagai **AUL SuperAdmin** (`USR-AUL`) dengan kendali penuh, serta menyediakan *Role Switcher* di header untuk 5 akun preset lintas 4 peran (**SuperAdmin**, **Manager**, **Consultant**, dan **Client HR** terisolasi).
+1. **Mode Pribadi `AUL SuperAdmin` (Default) + Toggle Multi-User RBAC**:
+   - Berjalan bersih secara default sebagai **1 akun pribadi (`AUL SuperAdmin`)** tanpa distraksi *Role Switcher* di header.
+   - Dilengkapi sakelar 1-klik di **Pengaturan → Mode Penggunaan** untuk mengaktifkan **Mode Multi-User RBAC** (5 akun preset lintas 4 peran: **SuperAdmin**, **Manager**, **Consultant**, dan **Client HR** terisolasi) kapan saja saat dipakai tim atau demo ke klien.
    - Mencakup kendali penuh atas modul rekrutmen: pengelolaan kandidat, portal lowongan & klien, kalender wawancara, offering letter e-sign, pelacak garansi 90 hari, master data, audit log, dan analitik.
 2. **Tata Letak Interaktif & Resizable Sidebar**:
    - Menu samping (*sidebar*) kiri dapat diubah lebarnya secara fleksibel dengan menarik pembatas ke arah tengah (*min 175px, max min(450px, 45vw)*), tombol keyboard (`ArrowLeft`/`ArrowRight`/`Home`), atau reset ke *215px* melalui *double-click* / `Home`.
@@ -83,7 +84,10 @@ NextKerja/
 
 ---
 
-## 📖 Dokumentasi Perencanaan & Spesifikasi
-- [docs/PRD.md](./docs/PRD.md) – Product Requirements Document (PRD v2.0).
+## 📖 Dokumentasi Perencanaan, Spesifikasi & Materi Penawaran
+- [docs/PRD.md](./docs/PRD.md) – Product Requirements Document (PRD v3.0).
 - [docs/blueprint-perencanaan.md](./docs/blueprint-perencanaan.md) – Blueprint Perencanaan Sistem.
 - [docs/core.md](./docs/core.md) – Knowledge Core: Skema Data, Status Pipeline & Aturan Bisnis.
+- [docs/NextKerja_Feature_Guide.md](./docs/NextKerja_Feature_Guide.md) & `docs/NextKerja_Feature_Guide.docx` – Dokumen Penjelasan Fitur & Proposal Produk.
+- `docs/NextKerja_Product_Deck.pptx` – PowerPoint Pitch Deck (16 Slide dengan Screenshot Asli Per Halaman).
+- `docs/screenshots/` – Galeri Screenshot Desktop, Tablet, & Mobile + Laporan Audit E2E.
