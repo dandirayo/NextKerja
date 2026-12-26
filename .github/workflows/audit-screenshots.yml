@@ -24,7 +24,7 @@ jobs:
           npx playwright install chromium
 
       - name: Run E2E Button, Responsive & Screenshot Audit
-        run: node scripts/audit-and-screenshot.mjs
+        run: node scripts/audit-and-screenshot.cjs
 
       - name: Upload Screenshots & Audit Report
         if: always()
