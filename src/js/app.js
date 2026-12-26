@@ -207,10 +207,9 @@ function initThemeState() {
     stored = localStorage.getItem(STORAGE_KEYS.COLOR_SCHEME);
   } catch (e) {}
 
-  const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const resolved = stored === "dark" || stored === "light" ? stored : (sysDark ? "dark" : "light");
+  const resolved = stored === "dark" ? "dark" : "light";
 
-  if (meta) meta.content = stored ?? "light dark";
+  if (meta) meta.content = resolved;
   document.documentElement.setAttribute("data-theme", resolved);
   syncThemeToggleUI(resolved);
 }
@@ -219,16 +218,10 @@ function toggleThemeScheme() {
   const meta = document.querySelector('meta[name="color-scheme"]');
   const currentRendered = document.documentElement.getAttribute("data-theme") || "light";
   const target = currentRendered === "dark" ? "light" : "dark";
-  const sysPref = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
   try {
-    if (target === sysPref) {
-      localStorage.removeItem(STORAGE_KEYS.COLOR_SCHEME);
-      if (meta) meta.content = "light dark";
-    } else {
-      localStorage.setItem(STORAGE_KEYS.COLOR_SCHEME, target);
-      if (meta) meta.content = target;
-    }
+    localStorage.setItem(STORAGE_KEYS.COLOR_SCHEME, target);
+    if (meta) meta.content = target;
   } catch (e) {}
 
   document.documentElement.setAttribute("data-theme", target);

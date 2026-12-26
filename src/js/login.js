@@ -1,5 +1,6 @@
 /**
  * NextKerja Login Page Controller (CSP-Strict, Zero Inline Scripts)
+ * Starts in Light Mode by default with optional Light/Dark toggle synced to main app.
  */
 (function () {
   const form = document.getElementById("loginForm");
@@ -9,6 +10,35 @@
   const submitBtn = document.getElementById("loginSubmitBtn");
   const errorBox = document.getElementById("loginError");
   const toggleBtn = document.getElementById("togglePwdBtn");
+  const themeBtn = document.getElementById("loginThemeToggleBtn");
+  const iconSun = document.getElementById("loginThemeIconSun");
+  const iconMoon = document.getElementById("loginThemeIconMoon");
+  const themeLabel = document.getElementById("loginThemeLabel");
+
+  function syncThemeUI(theme) {
+    const isDark = theme === "dark";
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.content = isDark ? "dark" : "light";
+    if (iconSun) iconSun.style.display = isDark ? "none" : "";
+    if (iconMoon) iconMoon.style.display = isDark ? "" : "none";
+    if (themeLabel) themeLabel.textContent = isDark ? "Dark" : "Light";
+  }
+
+  // Initialize theme (defaults to light unless user previously toggled dark)
+  try {
+    const saved = localStorage.getItem("color-scheme");
+    syncThemeUI(saved === "dark" ? "dark" : "light");
+  } catch (_) {
+    syncThemeUI("light");
+  }
+
+  themeBtn?.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    const next = current === "dark" ? "light" : "dark";
+    try { localStorage.setItem("color-scheme", next); } catch (_) {}
+    syncThemeUI(next);
+  });
 
   function showError(msg) {
     if (!errorBox) return;

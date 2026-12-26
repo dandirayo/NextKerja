@@ -1,11 +1,10 @@
-// Early theme initialization (runs before paint to prevent FOUC without inline script)
+// Early theme initialization (defaults to Light Mode unless user explicitly chose Dark Mode)
 (function () {
   try {
     var savedScheme = localStorage.getItem("color-scheme");
+    var resolved = savedScheme === "dark" ? "dark" : "light";
     var meta = document.querySelector('meta[name="color-scheme"]');
-    if (meta) meta.content = savedScheme || "light dark";
-    if (savedScheme === "dark" || savedScheme === "light") {
-      document.documentElement.setAttribute("data-theme", savedScheme);
-    }
+    if (meta) meta.content = resolved;
+    document.documentElement.setAttribute("data-theme", resolved);
   } catch (e) {}
 })();
