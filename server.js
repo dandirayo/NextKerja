@@ -66,6 +66,10 @@ const server = http.createServer((req, res) => {
   let safePath = path.posix.normalize(rawPath.replace(/\\/g, '/'));
   if (safePath === '/' || safePath === '') {
     safePath = '/index.html';
+  } else if (safePath === '/login') {
+    safePath = '/login.html';
+  } else if (safePath === '/tutorial') {
+    safePath = '/tutorial.html';
   }
 
   const segments = safePath.split('/').filter(Boolean);

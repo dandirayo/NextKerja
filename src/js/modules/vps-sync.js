@@ -1,7 +1,7 @@
 /**
  * NextKerja VPS PostgreSQL + Google Drive Auto-Sync & Auth Guard Adapter
  * - Active automatically when hosted on VPS with /api/health (e.g. https://nextkerja.my.id)
- * - Redirects unauthenticated visitors to /login.html when server authRequired === true
+ * - Redirects unauthenticated visitors to /login when server authRequired === true
  * - Silently stays in 100% Offline-First mode on file:// or static GitHub Pages
  */
 (function () {
@@ -47,7 +47,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ payload })
       }).then(r => {
-        if (r.status === 401) window.location.replace("/login.html");
+        if (r.status === 401) window.location.replace("/login");
       }).catch(() => {});
     }, 300));
   }
@@ -132,7 +132,7 @@
         try {
           await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
         } catch (_) {}
-        window.location.replace("/login.html");
+        window.location.replace("/login");
       });
     }
   }
@@ -147,11 +147,16 @@
       const health = await res.json();
       if (!health || !health.ok) return;
 
+      // Rewrite .html links to clean production URLs on VPS
+      document.querySelectorAll('a[href="./tutorial.html"], a[href="/tutorial.html"]').forEach(a => {
+        a.setAttribute("href", "/tutorial");
+      });
+
       // Enforce login when server auth is enabled
       if (health.authRequired) {
         const meRes = await fetch("/api/auth/me", { credentials: "same-origin" });
         if (!meRes.ok) {
-          window.location.replace("/login.html");
+          window.location.replace("/login");
           return;
         }
         setupLogoutButton();
@@ -166,7 +171,7 @@
 
       const stateRes = await fetch("/api/state", { credentials: "same-origin" });
       if (stateRes.status === 401) {
-        window.location.replace("/login.html");
+        window.location.replace("/login");
         return;
       }
       if (stateRes.ok) {
