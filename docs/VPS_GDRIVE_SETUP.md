@@ -4,13 +4,16 @@ Dokumen ini menjelaskan arsitektur produksi **NextKerja** di VPS (`43.173.26.122
 
 ---
 
-## 1. Arsitektur Produksi
+## 1. Status & Arsitektur Produksi
 
-- **Domain**: `https://nextkerja.my.id` (Auto-HTTPS via Caddy + Let's Encrypt)
-- **Frontend Static**: `/var/www/nextkerja` (dilayani langsung oleh Caddy dengan Strict CSP)
-- **Backend API**: Container `nextkerja-api` (`127.0.0.1:8096`) melayani `/api/*`
-- **Database Penuh**: Container `nextkerja-db` (`postgres:16-alpine`, volume `nextkerja_pgdata`) menyimpan seluruh data kandidat, rekomendasi, lowongan, jadwal interview, user, master data, & audit log
-- **Storage File CV**: **Google Drive API v3** (folder privat; di-stream aman lewat `/api/cv/:fileKey` sehingga tidak perlu link publik). Selama kredensial Google Drive belum diisi, backend otomatis menggunakan fallback aman `/data/uploads` di VPS.
+- **Status Saat Ini (AKTIF)**:
+  - **Domain**: `https://nextkerja.my.id` (Auto-HTTPS via Caddy + Let's Encrypt)
+  - **Frontend Static**: `/var/www/nextkerja` (dilayani langsung oleh Caddy dengan header keamanan lengkap)
+  - **Backend API**: Container `nextkerja-api` (`127.0.0.1:8096`) melayani `/api/*`
+  - **Database Penuh**: Container `nextkerja-db` (`postgres:16-alpine`, volume `nextkerja_pgdata`) menyimpan seluruh data kandidat, rekomendasi, lowongan, jadwal interview, user, master data, & audit log
+  - **Storage File CV (Aktif Sementara)**: Volume lokal VPS (`nextkerja_uploads` → `/data/uploads`) — cepat, aman, dan 100% privat di-stream via `/api/cv/:fileKey`.
+- **Rencana Tahap Berikutnya (DITAHAN / BACKLOG)**:
+  - **Google Drive API v3 Storage**: Adapter `backend/gdrive.js` sudah siap pakai; tinggal mengisi 4 variabel di `/srv/nextkerja/.env` kapan pun Anda ingin memindahkan penyimpanan file CV dari volume lokal VPS ke Google Drive.
 
 ---
 
