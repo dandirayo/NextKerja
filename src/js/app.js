@@ -3296,50 +3296,117 @@ function getAnalyticsStageSummary(list) {
 function renderAdvancedAnalytics() {
   const funnelContainer = document.getElementById("funnelVisualContainer");
   const kpiContainer = document.getElementById("analyticsKpiContainer");
+  const convPill = document.getElementById("funnelConversionPill");
+  const peakPill = document.getElementById("inflowPeakPill");
 
   const scopedCandidates = getAnalyticsScopedCandidates();
   const s = getAnalyticsStageSummary(scopedCandidates);
+  const totalRaw = s.totalRaw;
   const total = s.totalDivisor;
+  const isId = currentLang !== "en";
+
+  const activeCount = s.countPending + s.countPass + s.countInterview + s.countOffer;
+  const activePct = totalRaw > 0 ? Math.round((activeCount / totalRaw) * 100) : 0;
+  const entryPct = totalRaw > 0 ? Math.round((s.countEntry / totalRaw) * 100) : 0;
+  const failedPct = totalRaw > 0 ? Math.round((s.countFailed / totalRaw) * 100) : 0;
+
+  if (convPill) {
+    convPill.textContent = isId ? `Konversi Entry: ${entryPct}%` : `Entry Rate: ${entryPct}%`;
+  }
+
+  if (kpiContainer) {
+    kpiContainer.innerHTML = `
+      <div class="analytics-kpi-card">
+        <div class="analytics-kpi-top">
+          <span class="analytics-kpi-label">${escapeHtml(t("kpiTotalBank"))}</span>
+          <span class="analytics-kpi-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+        </div>
+        <div class="analytics-kpi-num">${totalRaw}</div>
+        <div class="analytics-kpi-meta">${isId ? `${s.countNew} kandidat baru (Kode 0)` : `${s.countNew} new candidates (Code 0)`}</div>
+      </div>
+
+      <div class="analytics-kpi-card analytics-kpi-accent">
+        <div class="analytics-kpi-top">
+          <span class="analytics-kpi-label">${escapeHtml(t("kpiActivePipeline"))}</span>
+          <span class="analytics-kpi-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </span>
+        </div>
+        <div class="analytics-kpi-num">${activeCount}</div>
+        <div class="analytics-kpi-meta">${activePct}% ${isId ? "dari total talenta" : "of total talent"}</div>
+      </div>
+
+      <div class="analytics-kpi-card analytics-kpi-success">
+        <div class="analytics-kpi-top">
+          <span class="analytics-kpi-label">${escapeHtml(t("kpiSuccessPlacements"))}</span>
+          <span class="analytics-kpi-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          </span>
+        </div>
+        <div class="analytics-kpi-num">${s.countEntry}</div>
+        <div class="analytics-kpi-meta">${isId ? `Rasio konversi ${entryPct}%` : `Conversion rate ${entryPct}%`}</div>
+      </div>
+
+      <div class="analytics-kpi-card analytics-kpi-danger">
+        <div class="analytics-kpi-top">
+          <span class="analytics-kpi-label">${escapeHtml(t("kpiRejectionsFailed"))}</span>
+          <span class="analytics-kpi-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          </span>
+        </div>
+        <div class="analytics-kpi-num">${s.countFailed}</div>
+        <div class="analytics-kpi-meta">${failedPct}% ${isId ? "gagal / mundur" : "failed / withdrew"}</div>
+      </div>
+    `;
+  }
 
   if (funnelContainer) {
     const funnelSteps = [
-      { name: "1. New (Code 0)", count: s.countNew, color: "var(--brand-primary)" },
-      { name: "2. Pending Client (10, 11)", count: s.countPending, color: "#4f46e5" },
-      { name: "3. Original Resume Pass (12)", count: s.countPass, color: "#06b6d4" },
-      { name: "4. Interview Stages (20, 21, 22)", count: s.countInterview, color: "#0ea5e9" },
-      { name: "5. Offer Issued / Accepted (30, 31)", count: s.countOffer, color: "#8b5cf6" },
-      { name: "6. Onboarded / Entry (40, 41)", count: s.countEntry, color: "var(--success-color)" }
+      { code: "0", name: isId ? "Kandidat Baru" : "New Candidate", count: s.countNew, tone: "lime" },
+      { code: "10–11", name: isId ? "Menunggu Klien" : "Pending Client", count: s.countPending, tone: "slate" },
+      { code: "12", name: isId ? "Lolos Seleksi CV" : "Original Resume Pass", count: s.countPass, tone: "slate" },
+      { code: "20–22", name: isId ? "Tahap Wawancara" : "Interview Stages", count: s.countInterview, tone: "slate" },
+      { code: "30–31", name: isId ? "Penawaran (Offer)" : "Offer Issued / Accepted", count: s.countOffer, tone: "slate" },
+      { code: "40–41", name: isId ? "Diterima / Masuk" : "Onboarded / Entry", count: s.countEntry, tone: "success" }
     ];
 
     funnelContainer.innerHTML = funnelSteps.map(step => {
-      const pct = Math.round((step.count / total) * 100);
+      const pct = totalRaw > 0 ? Math.round((step.count / total) * 100) : 0;
+      const barWidth = step.count > 0 ? Math.max(4, pct) : 0;
       return `
-        <div class="funnel-row">
-          <span><strong>${step.name}</strong></span>
-          <div class="funnel-bar-track">
-            <div class="funnel-bar-fill" style="width: ${Math.max(5, pct)}%; background-color: ${step.color};"></div>
+        <div class="funnel-row-v2">
+          <div class="funnel-stage-meta">
+            <span class="funnel-code-badge">${step.code}</span>
+            <span class="funnel-stage-name">${escapeHtml(step.name)}</span>
           </div>
-          <span style="font-weight: 600;">${step.count} (${pct}%)</span>
+          <div class="funnel-track-v2" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(step.name)}">
+            <div class="funnel-fill-v2 funnel-tone-${step.tone}" style="width: ${barWidth}%;"></div>
+          </div>
+          <div class="funnel-value-v2">
+            <strong>${step.count}</strong>
+            <span>${pct}%</span>
+          </div>
         </div>
       `;
     }).join("");
   }
 
-  if (kpiContainer) {
-    kpiContainer.innerHTML = `
-      <div class="kpi-card"><div>${t("kpiTotalBank")}</div><div class="kpi-num">${s.totalRaw}</div></div>
-      <div class="kpi-card"><div>${t("kpiActivePipeline")}</div><div class="kpi-num">${s.countPending + s.countPass + s.countInterview + s.countOffer}</div></div>
-      <div class="kpi-card"><div>${t("kpiSuccessPlacements")}</div><div class="kpi-num" style="color: var(--success-color);">${s.countEntry}</div></div>
-      <div class="kpi-card"><div>${t("kpiRejectionsFailed")}</div><div class="kpi-num" style="color: var(--danger-dot);">${s.countFailed}</div></div>
-    `;
-  }
-
-  // Monthly Talent Inflow Chart (DA-02)
+  // Monthly Talent Inflow Chart (Dynamic last 6 months + human-readable labels)
   const inflowContainer = document.getElementById("monthlyInflowContainer");
   if (inflowContainer) {
-    const monthLabels = ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
+    const monthNamesId = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const monthNamesEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthNames = isId ? monthNamesId : monthNamesEn;
+
+    const now = new Date();
     const monthCounts = {};
-    monthLabels.forEach(m => { monthCounts[m] = 0; });
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      monthCounts[ym] = 0;
+    }
 
     scopedCandidates.forEach(c => {
       const ym = String(c.entryTime || "").slice(0, 7);
@@ -3348,27 +3415,44 @@ function renderAdvancedAnalytics() {
       }
     });
 
-    const orderedMonths = Object.keys(monthCounts).sort().slice(-8);
+    const orderedMonths = Object.keys(monthCounts).sort().slice(-6);
     const maxMonthCount = Math.max(1, ...orderedMonths.map(m => monthCounts[m]));
+    const peakCount = Math.max(0, ...orderedMonths.map(m => monthCounts[m]));
+
+    if (peakPill) {
+      peakPill.textContent = peakCount > 0
+        ? (isId ? `Puncak: ${peakCount}/bln` : `Peak: ${peakCount}/mo`)
+        : (isId ? "Belum ada data" : "No data yet");
+    }
 
     inflowContainer.innerHTML = orderedMonths.map(m => {
       const cnt = monthCounts[m] || 0;
-      const heightPct = cnt > 0 ? Math.max(12, Math.round((cnt / maxMonthCount) * 100)) : 4;
-      const shortMonth = m.slice(2);
+      const heightPct = cnt > 0 ? Math.max(10, Math.round((cnt / maxMonthCount) * 100)) : 0;
+      const [yr, mo] = m.split("-");
+      const label = `${monthNames[parseInt(mo, 10) - 1] || mo} '${yr.slice(2)}`;
+      const isPeak = cnt > 0 && cnt === peakCount;
       return `
-        <div class="inflow-bar-col">
-          <span style="font-weight: 800; color: var(--text-primary); font-size: 13px;">${cnt}</span>
-          <div class="inflow-bar-track" title="${m}: ${cnt} candidates">
-            <div class="inflow-bar-fill" style="height: ${heightPct}%; ${cnt === 0 ? "opacity: 0.2;" : ""}"></div>
+        <div class="inflow-col-v2 ${isPeak ? "is-peak" : ""}">
+          <span class="inflow-val-v2 ${cnt === 0 ? "is-zero" : ""}">${cnt}</span>
+          <div class="inflow-track-v2" title="${label}: ${cnt}">
+            <div class="inflow-fill-v2" style="height: ${heightPct}%;"></div>
           </div>
-          <span style="color: var(--text-secondary);">${shortMonth}</span>
+          <span class="inflow-month-v2">${label}</span>
         </div>
       `;
     }).join("");
   }
 
-  // Demographics Distribution (DA-03) + Failed & Consultant Breakdown (DA-01 / DA-04)
-  const eduCounts = { undergraduate: 0, master: 0, diploma: 0 };
+  // Demographics & Breakdown Helpers
+  const emptyMsg = (txt) => `<div class="analytics-empty-state">${escapeHtml(txt)}</div>`;
+
+  const eduCounts = { undergraduate: 0, master: 0, diploma: 0, doctorate: 0 };
+  const eduLabels = {
+    undergraduate: isId ? "Sarjana (S1)" : "Bachelor (S1)",
+    master: isId ? "Magister (S2)" : "Master (S2)",
+    diploma: isId ? "Diploma (D3/D4)" : "Diploma (D3/D4)",
+    doctorate: isId ? "Doktor (S3)" : "Doctorate (S3)"
+  };
   const natCounts = {};
   const companyCounts = {};
   const failedCodes = [19, 29, 39, 49, 90, 91];
@@ -3376,14 +3460,13 @@ function renderAdvancedAnalytics() {
   const consultantStats = {};
 
   scopedCandidates.forEach(c => {
-    const edu = (c.education || "undergraduate").toLowerCase();
+    const edu = (c.education || "").toLowerCase();
     if (eduCounts[edu] !== undefined) eduCounts[edu]++;
-    else eduCounts.undergraduate++;
 
-    const nat = c.nationality || "Indonesia";
+    const nat = (c.nationality || "").trim() || (isId ? "Belum diisi" : "Unspecified");
     natCounts[nat] = (natCounts[nat] || 0) + 1;
 
-    const owner = c.ownerName || "Unassigned";
+    const owner = c.ownerName || "AUL SuperAdmin";
     if (!consultantStats[owner]) consultantStats[owner] = { handled: 0, placed: 0 };
     consultantStats[owner].handled++;
     const badge = computeCandidateBadge(c);
@@ -3395,49 +3478,63 @@ function renderAdvancedAnalytics() {
     }
 
     (c.recommendations || []).forEach(r => {
-      const comp = r.company || "Other";
+      const comp = r.company || (isId ? "Lainnya" : "Other");
       companyCounts[comp] = (companyCounts[comp] || 0) + 1;
     });
   });
 
   const distEdu = document.getElementById("distEducationContainer");
   if (distEdu) {
-    distEdu.innerHTML = Object.entries(eduCounts).map(([key, count]) => {
-      const p = Math.round((count / total) * 100);
-      return `
-        <div class="dist-bar-item">
-          <div class="dist-bar-meta"><span>${key}</span><span>${count} (${p}%)</span></div>
-          <div class="dist-bar-track"><div class="dist-bar-fill" style="width: ${p}%;"></div></div>
-        </div>
-      `;
-    }).join("");
+    if (totalRaw === 0) {
+      distEdu.innerHTML = emptyMsg(isId ? "Belum ada data pendidikan kandidat." : "No education data yet.");
+    } else {
+      distEdu.innerHTML = Object.entries(eduCounts).map(([key, count]) => {
+        const p = Math.round((count / total) * 100);
+        return `
+          <div class="dist-bar-item">
+            <div class="dist-bar-meta"><span>${escapeHtml(eduLabels[key] || key)}</span><span class="tabular-num">${count} (${p}%)</span></div>
+            <div class="dist-bar-track"><div class="dist-bar-fill" style="width: ${count > 0 ? p : 0}%;"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
   }
 
   const distNat = document.getElementById("distNationalityContainer");
   if (distNat) {
-    distNat.innerHTML = Object.entries(natCounts).map(([key, count]) => {
-      const p = Math.round((count / total) * 100);
-      return `
-        <div class="dist-bar-item">
-          <div class="dist-bar-meta"><span>${key}</span><span>${count} (${p}%)</span></div>
-          <div class="dist-bar-track"><div class="dist-bar-fill" style="width: ${p}%; background-color: #06b6d4;"></div></div>
-        </div>
-      `;
-    }).join("");
+    const natEntries = Object.entries(natCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if (!natEntries.length) {
+      distNat.innerHTML = emptyMsg(isId ? "Belum ada data kewarganegaraan." : "No nationality data yet.");
+    } else {
+      distNat.innerHTML = natEntries.map(([key, count]) => {
+        const p = Math.round((count / total) * 100);
+        return `
+          <div class="dist-bar-item">
+            <div class="dist-bar-meta"><span>${escapeHtml(key)}</span><span class="tabular-num">${count} (${p}%)</span></div>
+            <div class="dist-bar-track"><div class="dist-bar-fill dist-fill-slate" style="width: ${p}%;"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
   }
 
   const distComp = document.getElementById("distCompaniesContainer");
   if (distComp) {
-    const topComps = Object.entries(companyCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    distComp.innerHTML = topComps.map(([key, count]) => {
-      const p = Math.round((count / total) * 100);
-      return `
-        <div class="dist-bar-item">
-          <div class="dist-bar-meta"><strong>${escapeHtml(key)}</strong><span>${count} recs</span></div>
-          <div class="dist-bar-track"><div class="dist-bar-fill" style="width: ${Math.min(100, p * 2)}%; background-color: var(--success-color);"></div></div>
-        </div>
-      `;
-    }).join("");
+    const topComps = Object.entries(companyCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if (!topComps.length) {
+      distComp.innerHTML = emptyMsg(isId ? "Belum ada rekomendasi ke perusahaan klien." : "No client recommendations yet.");
+    } else {
+      const maxComp = Math.max(1, topComps[0][1]);
+      distComp.innerHTML = topComps.map(([key, count]) => {
+        const p = Math.round((count / maxComp) * 100);
+        return `
+          <div class="dist-bar-item">
+            <div class="dist-bar-meta"><strong>${escapeHtml(key)}</strong><span class="tabular-num">${count} ${isId ? "rek." : "recs"}</span></div>
+            <div class="dist-bar-track"><div class="dist-bar-fill dist-fill-success" style="width: ${p}%;"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
   }
 
   const distFailedAndCons = document.getElementById("distFailedAndConsContainer");
@@ -3446,28 +3543,32 @@ function renderAdvancedAnalytics() {
       .map(code => ({ code, label: getStatusName(code), count: failedCounts[code] || 0 }))
       .filter(item => item.count > 0);
 
-    const failedHtml = (failedRows.length > 0 ? failedRows : [{ code: 0, label: "No failed/rejected candidates in range", count: 0 }])
-      .map(item => `
-        <div class="dist-bar-item">
-          <div class="dist-bar-meta"><span>${item.code ? `Code ${item.code}: ` : ""}${escapeHtml(item.label)}</span><span>${item.count}</span></div>
-          <div class="dist-bar-track"><div class="dist-bar-fill" style="width: ${item.count ? Math.max(10, Math.round((item.count / total) * 100)) : 0}%; background-color: var(--danger-dot);"></div></div>
-        </div>
-      `).join("");
+    const failedHtml = failedRows.length > 0
+      ? failedRows.map(item => `
+          <div class="dist-bar-item">
+            <div class="dist-bar-meta"><span>${item.code} • ${escapeHtml(item.label)}</span><span class="tabular-num">${item.count}</span></div>
+            <div class="dist-bar-track"><div class="dist-bar-fill dist-fill-danger" style="width: ${Math.max(8, Math.round((item.count / total) * 100))}%;"></div></div>
+          </div>
+        `).join("")
+      : emptyMsg(isId ? "Tidak ada kandidat gagal pada rentang ini." : "No failed candidates in this range.");
 
-    const consHtml = Object.entries(consultantStats)
+    const consEntries = Object.entries(consultantStats)
       .sort((a, b) => b[1].placed - a[1].placed || b[1].handled - a[1].handled)
-      .slice(0, 4)
-      .map(([name, st]) => `
-        <div class="dist-bar-item">
-          <div class="dist-bar-meta"><strong>${escapeHtml(name)}</strong><span>${st.placed} hired / ${st.handled} total</span></div>
-          <div class="dist-bar-track"><div class="dist-bar-fill" style="width: ${Math.max(6, Math.round((st.handled / total) * 100))}%; background-color: #8b5cf6;"></div></div>
-        </div>
-      `).join("");
+      .slice(0, 4);
+
+    const consHtml = consEntries.length > 0
+      ? consEntries.map(([name, st]) => `
+          <div class="dist-bar-item">
+            <div class="dist-bar-meta"><strong>${escapeHtml(name)}</strong><span class="tabular-num">${st.placed} ${isId ? "masuk" : "hired"} / ${st.handled} total</span></div>
+            <div class="dist-bar-track"><div class="dist-bar-fill dist-fill-slate" style="width: ${Math.max(8, Math.round((st.handled / total) * 100))}%;"></div></div>
+          </div>
+        `).join("")
+      : emptyMsg(isId ? "Belum ada aktivitas konsultan." : "No consultant activity yet.");
 
     distFailedAndCons.innerHTML = `
-      <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Failed Reasons (19/29/39/49/90/91)</div>
+      <div class="analytics-mini-heading">${isId ? "Alasan Gagal (19/29/39/49/90/91)" : "Failed Reasons (19/29/39/49/90/91)"}</div>
       ${failedHtml}
-      <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-top: 8px;">Consultant Placements</div>
+      <div class="analytics-mini-heading" style="margin-top: 12px;">${isId ? "Performa Konsultan" : "Consultant Performance"}</div>
       ${consHtml}
     `;
   }

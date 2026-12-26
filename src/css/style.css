@@ -5144,4 +5144,389 @@ textarea:focus-visible {
   }
 }
 
+/* ============================================================================
+   PIPELINE REPORT v2 — EXECUTIVE ANTI-SLOP ANALYTICS LAYOUT
+   ============================================================================ */
+.analytics-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.analytics-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.analytics-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.analytics-subtitle {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.analytics-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.analytics-select {
+  min-width: 148px;
+  height: 36px;
+  font-size: 12.5px;
+}
+
+/* Row 1: KPI Strip */
+.analytics-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.analytics-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.16s ease;
+}
+.analytics-kpi-card:hover {
+  border-color: var(--border-input);
+}
+.analytics-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.analytics-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.analytics-kpi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.analytics-kpi-accent .analytics-kpi-icon {
+  background: var(--brand-soft-bg);
+  color: var(--brand-soft-text);
+}
+.analytics-kpi-success .analytics-kpi-icon {
+  background: var(--success-bg);
+  color: var(--success-color);
+}
+.analytics-kpi-danger .analytics-kpi-icon {
+  background: var(--danger-bg);
+  color: var(--danger-dot);
+}
+.analytics-kpi-num {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.analytics-kpi-success .analytics-kpi-num {
+  color: var(--success-color);
+}
+.analytics-kpi-danger .analytics-kpi-num {
+  color: var(--danger-dot);
+}
+.analytics-kpi-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Row 2: Asymmetric Primary Split */
+.analytics-primary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.analytics-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+.analytics-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.analytics-card-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+.analytics-card-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+.analytics-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--brand-soft-bg);
+  color: var(--brand-soft-text);
+}
+.analytics-pill-muted {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+/* Funnel v2 */
+.funnel-container-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.funnel-row-v2 {
+  display: grid;
+  grid-template-columns: minmax(175px, 210px) minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: 14px;
+}
+.funnel-stage-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.funnel-code-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.funnel-stage-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.funnel-track-v2 {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.funnel-fill-v2 {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.funnel-tone-lime {
+  background: var(--brand-primary);
+  box-shadow: inset 0 0 0 1px rgba(18, 22, 3, 0.14);
+}
+.funnel-tone-slate {
+  background: var(--text-primary);
+}
+.funnel-tone-success {
+  background: var(--success-color);
+}
+.funnel-value-v2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.funnel-value-v2 strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.funnel-value-v2 span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Monthly Inflow v2 */
+.inflow-chart-v2 {
+  flex: 1;
+  min-height: 188px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  padding-top: 8px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 42px,
+    var(--border-table) 42px,
+    var(--border-table) 43px
+  );
+}
+.inflow-col-v2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+.inflow-val-v2 {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.inflow-val-v2.is-zero {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.inflow-track-v2 {
+  width: 100%;
+  max-width: 34px;
+  height: 124px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-base);
+}
+.inflow-fill-v2 {
+  width: 100%;
+  border-radius: 8px 8px 4px 4px;
+  background: var(--text-primary);
+  transition: height 0.35s ease;
+}
+.inflow-col-v2.is-peak .inflow-fill-v2 {
+  background: var(--brand-primary);
+  box-shadow: inset 0 0 0 1px rgba(18, 22, 3, 0.18);
+}
+.inflow-month-v2 {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Row 3: Demographics & Breakdown */
+.analytics-section-head {
+  margin-bottom: 12px;
+}
+.analytics-section-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.analytics-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.analytics-subcard-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+}
+.analytics-mini-heading {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.analytics-empty-state {
+  padding: 16px 12px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.tabular-num {
+  font-variant-numeric: tabular-nums;
+}
+.dist-fill-slate {
+  background-color: var(--text-primary) !important;
+}
+.dist-fill-success {
+  background-color: var(--success-color) !important;
+}
+.dist-fill-danger {
+  background-color: var(--danger-dot) !important;
+}
+
+@media (max-width: 1120px) {
+  .analytics-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .analytics-primary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 767px) {
+  .analytics-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .analytics-kpi-card {
+    padding: 14px;
+  }
+  .analytics-kpi-num {
+    font-size: 24px;
+  }
+  .analytics-breakdown-grid {
+    grid-template-columns: 1fr;
+  }
+  .funnel-row-v2 {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .funnel-value-v2 {
+    justify-content: flex-start;
+  }
+}
+
 

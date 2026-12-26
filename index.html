@@ -14,7 +14,7 @@
   <meta property="og:url" content="https://nextkerja.my.id/">
   <link rel="canonical" href="https://nextkerja.my.id/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23121603'/%3E%3Cpath d='M16 5L5 25h6.5L16 15.5 20.5 25H27L16 5z' fill='%23ffffff'/%3E%3Cpath d='M12.5 20.5h7L21.5 25h-11l2-4.5z' fill='%23ccf535'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./src/css/style.css?v=20261210b">
+  <link rel="stylesheet" href="./src/css/style.css?v=20261226e">
 </head>
 <body>
 
@@ -775,61 +775,74 @@
       <!-- ====================================================================
            PANEL 4: DATA ANALYSIS - PIPELINE REPORT & DEMOGRAPHICS (DA-01 s.d DA-05)
            ==================================================================== -->
-      <section id="panel-pipelineReport" class="workspace-panel">
-        <div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <section id="panel-pipelineReport" class="workspace-panel analytics-page">
+        <div class="analytics-header">
           <div>
-            <h2 style="font-size: 15px; font-weight: 600;" data-i18n="navPipelineReport">Pipeline Report</h2>
-            <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;" data-i18n="subPipelineReport">Comprehensive recruitment funnel, candidate demographics, and monthly inflow analysis.</p>
+            <h2 class="analytics-title" data-i18n="navPipelineReport">Laporan Pipeline</h2>
+            <p class="analytics-subtitle" data-i18n="subPipelineReport">Ringkasan corong rekrutmen, tren kandidat masuk, dan sebaran profil talenta.</p>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-inline-size: 100%;">
-            <select id="analyticsDateRange" class="ctrl-select" aria-label="Analytics Date Range" style="min-width: 120px; height: 32px; font-size: 12px;">
-              <option value="all" data-i18n="optAllTime">All Time</option>
-              <option value="30d" data-i18n="optLast30Days">Last 30 Days</option>
-              <option value="quarter" data-i18n="optThisQuarter">This Quarter</option>
-              <option value="year" data-i18n="optYearToDate">Year to Date</option>
+          <div class="analytics-controls">
+            <select id="analyticsDateRange" class="ctrl-select analytics-select" aria-label="Analytics Date Range">
+              <option value="all" data-i18n="optAllTime">Sepanjang Waktu</option>
+              <option value="30d" data-i18n="optLast30Days">30 Hari Terakhir</option>
+              <option value="quarter" data-i18n="optThisQuarter">Kuartal Ini</option>
+              <option value="year" data-i18n="optYearToDate">Tahun Ini</option>
             </select>
-            <button type="button" id="btnExportAnalytics" class="btn-outlined" data-i18n="btnExportAnalytics">Export Analytics CSV</button>
+            <button type="button" id="btnExportAnalytics" class="btn-outlined" data-i18n="btnExportAnalytics">Ekspor Analisis CSV</button>
           </div>
         </div>
 
-        <div id="analyticsKpiContainer" class="kpi-grid"></div>
+        <!-- Row 1: Executive KPI Strip -->
+        <div id="analyticsKpiContainer" class="analytics-kpi-grid"></div>
 
-        <div style="margin-top: 24px; background: var(--bg-surface); padding: 18px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
-          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 14px;" data-i18n="lblRecruitmentFunnel">Recruitment Pipeline Funnel</h3>
-          <div id="funnelVisualContainer" class="funnel-container"></div>
+        <!-- Row 2: Asymmetric Primary Split (Funnel + Monthly Inflow) -->
+        <div class="analytics-primary-grid">
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <div>
+                <h3 class="analytics-card-title" data-i18n="lblRecruitmentFunnel">Corong Konversi Rekrutmen</h3>
+                <p class="analytics-card-desc">Distribusi kandidat di tiap tahapan aktif hingga penempatan.</p>
+              </div>
+              <span id="funnelConversionPill" class="analytics-pill">Konversi: 0%</span>
+            </div>
+            <div id="funnelVisualContainer" class="funnel-container-v2"></div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-card-head">
+              <div>
+                <h3 class="analytics-card-title" data-i18n="lblMonthlyInflow">Tren Kandidat Masuk</h3>
+                <p class="analytics-card-desc">Jumlah kandidat baru dalam 6 bulan terakhir.</p>
+              </div>
+              <span id="inflowPeakPill" class="analytics-pill analytics-pill-muted">6 Bulan</span>
+            </div>
+            <div id="monthlyInflowContainer" class="inflow-chart-v2"></div>
+          </div>
         </div>
 
-        <!-- Monthly Candidate Inflow Trend (DA-02) -->
-        <div style="margin-top: 24px; background: var(--bg-surface); padding: 18px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
-          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 10px;" data-i18n="lblMonthlyInflow">Monthly Candidate Inflow (DA-02)</h3>
-          <div id="monthlyInflowContainer" class="inflow-chart-grid"></div>
-        </div>
-
-        <!-- Demographics & Distribution (DA-01, DA-03, DA-04) -->
-        <div style="margin-top: 24px;">
-          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 12px;" data-i18n="lblDemographics">Candidate Demographics & Distribution</h3>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px;">
-            <!-- Education Distribution -->
-            <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
-              <h4 style="font-size: 12.5px; font-weight: 600; margin-bottom: 10px;" data-i18n="lblEduBreakdown">Education Breakdown</h4>
+        <!-- Row 3: Demographics & Breakdown Grid -->
+        <div class="analytics-section-block">
+          <div class="analytics-section-head">
+            <h3 class="analytics-section-title" data-i18n="lblDemographics">Demografi &amp; Distribusi Kandidat</h3>
+          </div>
+          <div class="analytics-breakdown-grid">
+            <div class="analytics-card">
+              <h4 class="analytics-subcard-title" data-i18n="lblEduBreakdown">Sebaran Pendidikan</h4>
               <div id="distEducationContainer" class="dist-bar-group"></div>
             </div>
 
-            <!-- Nationality / Location Distribution -->
-            <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
-              <h4 style="font-size: 12.5px; font-weight: 600; margin-bottom: 10px;" data-i18n="lblNatDomicile">Nationality & Domicile</h4>
+            <div class="analytics-card">
+              <h4 class="analytics-subcard-title" data-i18n="lblNatDomicile">Kewarganegaraan &amp; Domisili</h4>
               <div id="distNationalityContainer" class="dist-bar-group"></div>
             </div>
 
-            <!-- Top Client Companies (DA-04) -->
-            <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
-              <h4 style="font-size: 12.5px; font-weight: 600; margin-bottom: 10px;" data-i18n="lblTopClients">Top Client Placements</h4>
+            <div class="analytics-card">
+              <h4 class="analytics-subcard-title" data-i18n="lblTopClients">Rekomendasi per Klien</h4>
               <div id="distCompaniesContainer" class="dist-bar-group"></div>
             </div>
 
-            <!-- Failed Stages & Consultant Performance (DA-01 / DA-04) -->
-            <div style="background: var(--bg-surface); padding: 16px; border: 1px solid var(--border-base); border-radius: var(--radius-lg);">
-              <h4 style="font-size: 12.5px; font-weight: 600; margin-bottom: 10px;" data-i18n="lblFailedConsBreakdown">Failed Stage & Consultant Breakdown</h4>
+            <div class="analytics-card">
+              <h4 class="analytics-subcard-title" data-i18n="lblFailedConsBreakdown">Alasan Gagal &amp; Performa Konsultan</h4>
               <div id="distFailedAndConsContainer" class="dist-bar-group"></div>
             </div>
           </div>
@@ -1990,11 +2003,11 @@
   <!-- Client-Side PDF & DOCX Text Extraction Libraries -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" integrity="sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz" crossorigin="anonymous" defer></script>
-  <script src="./src/js/data.js?v=20261226b" defer></script>
+  <script src="./src/js/data.js?v=20261226e" defer></script>
   <script src="./src/js/modules/ui-dialogs.js?v=20261219b" defer></script>
   <script src="./src/js/modules/rules-csv.js?v=20261219b" defer></script>
   <script src="./src/js/modules/cv-parser.js?v=20261219b" defer></script>
   <script src="./src/js/modules/vps-sync.js?v=20261226d" defer></script>
-  <script src="./src/js/app.js?v=20261226c" defer></script>
+  <script src="./src/js/app.js?v=20261226e" defer></script>
 </body>
 </html>
