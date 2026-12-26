@@ -1317,10 +1317,12 @@ const PRESET_DEMO_NOTIFICATIONS = [
 ];
 const INITIAL_NOTIFICATIONS = [];
 
-const INITIAL_COMPANIES = ["alauda", "Midea", "Mico World", "Huawei Cloud", "ByteDance ID", "Shopee Indonesia"];
-const INITIAL_POSITIONS = ["Indonesia Pre sales", "Business Development - Sugo Indonesia", "Customs Documentation Clerk", "Regional HRBP Specialist", "Channel Sales Supervisor", "Senior DevOps Architect", "Product Manager", "Fullstack Engineer"];
+const PRESET_DEMO_COMPANIES = ["alauda", "Midea", "Mico World", "Huawei Cloud", "ByteDance ID", "Shopee Indonesia"];
+const PRESET_DEMO_POSITIONS = ["Indonesia Pre sales", "Business Development - Sugo Indonesia", "Customs Documentation Clerk", "Regional HRBP Specialist", "Channel Sales Supervisor", "Senior DevOps Architect", "Product Manager", "Fullstack Engineer"];
+const INITIAL_COMPANIES = [];
+const INITIAL_POSITIONS = [];
 
-const INITIAL_OPEN_JOBS = [
+const PRESET_DEMO_OPEN_JOBS = [
   {
     id: "JOB-101",
     title: "Senior Pre sales Specialist",
@@ -1392,6 +1394,7 @@ const INITIAL_OPEN_JOBS = [
     status: "Active"
   }
 ];
+const INITIAL_OPEN_JOBS = [];
 
 const PRESET_DEMO_SCHEDULED_INTERVIEWS = [
   {
@@ -1745,8 +1748,10 @@ function saveSystemSettings(settings) {
   } catch (e) {}
 }
 
-const INITIAL_LANGUAGES = ["Indonesian", "English", "Chinese (Mandarin)", "Japanese", "Korean"];
-const INITIAL_COUNTRIES = ["Indonesia", "Singapore", "Malaysia", "China", "Vietnam"];
+const PRESET_DEMO_LANGUAGES = ["Indonesian", "English", "Chinese (Mandarin)", "Japanese", "Korean"];
+const PRESET_DEMO_COUNTRIES = ["Indonesia", "Singapore", "Malaysia", "China", "Vietnam"];
+const INITIAL_LANGUAGES = [];
+const INITIAL_COUNTRIES = [];
 
 function getStoredMasterLanguages() {
   try {

@@ -1103,6 +1103,27 @@ function loadDemoCandidates() {
   if (typeof PRESET_DEMO_CANDIDATES !== "undefined" && Array.isArray(PRESET_DEMO_CANDIDATES)) {
     candidates = JSON.parse(JSON.stringify(PRESET_DEMO_CANDIDATES));
     saveCandidates(candidates);
+    if (!masterCompanies.length && typeof PRESET_DEMO_COMPANIES !== "undefined") {
+      masterCompanies = [...PRESET_DEMO_COMPANIES];
+      saveMasterCompanies(masterCompanies);
+    }
+    if (!masterPositions.length && typeof PRESET_DEMO_POSITIONS !== "undefined") {
+      masterPositions = [...PRESET_DEMO_POSITIONS];
+      saveMasterPositions(masterPositions);
+    }
+    if (!openJobs.length && typeof PRESET_DEMO_OPEN_JOBS !== "undefined") {
+      openJobs = JSON.parse(JSON.stringify(PRESET_DEMO_OPEN_JOBS));
+      saveOpenJobs(openJobs);
+    }
+    if (!masterLanguages.length && typeof PRESET_DEMO_LANGUAGES !== "undefined") {
+      masterLanguages = [...PRESET_DEMO_LANGUAGES];
+      saveMasterLanguages(masterLanguages);
+    }
+    if (!masterCountries.length && typeof PRESET_DEMO_COUNTRIES !== "undefined") {
+      masterCountries = [...PRESET_DEMO_COUNTRIES];
+      saveMasterCountries(masterCountries);
+    }
+    syncMasterDatalists();
     currentPage = 1;
     renderAllViews();
     showToast(t("msgDemoLoaded"));
