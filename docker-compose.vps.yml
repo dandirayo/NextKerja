@@ -1,0 +1,65 @@
+services:
+  nextkerja-db:
+    image: postgres:16-alpine
+    container_name: nextkerja-db
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - max_connections=40
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=128MB
+    environment:
+      POSTGRES_DB: nextkerja
+      POSTGRES_USER: nextkerja
+      POSTGRES_PASSWORD: ${NK_DB_PASSWORD:?NK_DB_PASSWORD wajib diisi}
+    volumes:
+      - nextkerja_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextkerja -d nextkerja"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nextkerja_net
+
+  nextkerja-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nextkerja-api
+    restart: unless-stopped
+    depends_on:
+      nextkerja-db:
+        condition: service_healthy
+    environment:
+      PORT: "8096"
+      DATABASE_URL: postgres://nextkerja:${NK_DB_PASSWORD}@nextkerja-db:5432/nextkerja
+      LOCAL_UPLOAD_DIR: /data/uploads
+      GOOGLE_DRIVE_FOLDER_ID: ${GOOGLE_DRIVE_FOLDER_ID:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:-}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${GOOGLE_SERVICE_ACCOUNT_JSON:-}
+      API_ACCESS_TOKEN: ${API_ACCESS_TOKEN:-}
+    ports:
+      - "127.0.0.1:8096:8096"
+    volumes:
+      - nextkerja_uploads:/data/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8096/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nextkerja_net
+
+volumes:
+  nextkerja_pgdata:
+  nextkerja_uploads:
+
+networks:
+  nextkerja_net:
+    driver: bridge

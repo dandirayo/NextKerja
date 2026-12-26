@@ -173,6 +173,28 @@ document.addEventListener("DOMContentLoaded", () => {
       switchClientSubtab("jobs");
     }
   }
+
+  // Re-hydrate UI automatically when VPS PostgreSQL state finishes loading
+  window.addEventListener("nextkerja:vps-hydrated", () => {
+    systemSettings = getStoredSystemSettings();
+    candidates = getStoredCandidates();
+    visibleColumns = getStoredVisibleColumns();
+    USERS = getStoredUsers();
+    const sUser = getStoredActiveUser();
+    activeUser = USERS.find(u => u.id === sUser?.id && u.active !== false) || USERS[0];
+    notifications = getStoredNotifications();
+    masterCompanies = getStoredMasterCompanies();
+    masterPositions = getStoredMasterPositions();
+    masterLanguages = getStoredMasterLanguages();
+    masterCountries = getStoredMasterCountries();
+    openJobs = getStoredOpenJobs();
+    scheduledInterviews = getStoredInterviews();
+    syncMasterDatalists();
+    applyTranslations();
+    applyRolePermissions();
+    applyUsageModeUI();
+    renderAllViews();
+  });
 });
 
 /**

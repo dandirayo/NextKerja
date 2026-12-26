@@ -1,0 +1,15 @@
+{
+  "name": "nextkerja-backend",
+  "version": "3.0.0",
+  "description": "NextKerja VPS API — PostgreSQL Full Database & Private Google Drive CV Storage",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.13.1"
+  }
+}

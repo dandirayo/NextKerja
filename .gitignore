@@ -70,3 +70,7 @@ logs/
 *.log
 tmp/
 temp/
+
+# VPS Backend secrets & deps
+backend/.env
+backend/node_modules/
