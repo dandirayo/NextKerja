@@ -5122,3 +5122,26 @@ textarea:focus-visible {
   }
 }
 
+/* Personal SuperAdmin Mode Badge (Header) */
+.personal-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: var(--brand-soft-bg);
+  color: var(--brand-soft-text);
+  border: 1px solid color-mix(in srgb, var(--brand-soft-text) 24%, transparent);
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .personal-mode-badge {
+    display: none !important;
+  }
+}
+
+

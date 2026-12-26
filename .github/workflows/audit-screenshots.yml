@@ -1,0 +1,35 @@
+name: E2E Audit & Capture Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Run E2E Button, Responsive & Screenshot Audit
+        run: node scripts/audit-and-screenshot.mjs
+
+      - name: Upload Screenshots & Audit Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextkerja-screenshots-audit
+          path: docs/screenshots/
+          retention-days: 7

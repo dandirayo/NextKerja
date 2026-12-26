@@ -135,12 +135,17 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   initThemeState();
   currentLang = getStoredLang();
+  systemSettings = getStoredSystemSettings();
   candidates = getStoredCandidates();
   visibleColumns = getStoredVisibleColumns();
   USERS = getStoredUsers();
   const storedUser = getStoredActiveUser();
   const matchedActive = USERS.find(u => u.id === storedUser?.id && u.active !== false);
   activeUser = matchedActive || USERS.find(u => u.active !== false) || USERS[0];
+  if (systemSettings.usageMode !== "multiuser") {
+    const personalAdmin = USERS.find(u => u.role === "superadmin" && u.active !== false) || PERSONAL_SUPERADMIN_USER;
+    activeUser = personalAdmin;
+  }
   saveActiveUser(activeUser);
   notifications = getStoredNotifications();
   masterCompanies = getStoredMasterCompanies();
@@ -149,7 +154,6 @@ document.addEventListener("DOMContentLoaded", () => {
   masterCountries = getStoredMasterCountries();
   openJobs = getStoredOpenJobs();
   scheduledInterviews = getStoredInterviews();
-  systemSettings = getStoredSystemSettings();
 
   bindGlobalEvents();
   bindFormInputSanitizers();
@@ -159,6 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
   restoreFiltersFromUrl();
   applyTranslations();
   applyRolePermissions();
+  applyUsageModeUI();
   syncColumnPresetButtons();
   renderAllViews();
   if (currentView && currentView !== "resumeLib") {
@@ -270,6 +275,69 @@ function applyTranslations() {
 /**
  * 3. ROLE SWITCHER & PERMISSION ENFORCEMENT
  */
+function applyUsageModeUI() {
+  const mode = systemSettings?.usageMode === "multiuser" ? "multiuser" : "personal";
+  const isPersonal = mode === "personal";
+  const roleSelect = document.getElementById("roleSelect");
+  const personalBadge = document.getElementById("personalModeBadge");
+  const btnPersonal = document.getElementById("btnModePersonal");
+  const btnMulti = document.getElementById("btnModeMultiUser");
+  const statusText = document.getElementById("usageModeStatusText");
+
+  if (roleSelect) roleSelect.style.display = isPersonal ? "none" : "";
+  if (personalBadge) personalBadge.style.display = isPersonal ? "inline-flex" : "none";
+  btnPersonal?.classList.toggle("active", isPersonal);
+  btnMulti?.classList.toggle("active", !isPersonal);
+  if (statusText) {
+    statusText.textContent = isPersonal
+      ? (currentLang === "en"
+          ? "Active: Personal Mode — 1 SuperAdmin account (AUL SuperAdmin), clean header without Role Switcher."
+          : "Aktif: Mode Pribadi — 1 akun SuperAdmin (AUL SuperAdmin), header bersih tanpa Role Switcher.")
+      : (currentLang === "en"
+          ? "Active: Multi-User RBAC Mode — Role Switcher enabled for SuperAdmin, Manager, Consultant & Client HR."
+          : "Aktif: Mode Multi-User RBAC — Role Switcher aktif untuk SuperAdmin, Manager, Consultant & Client HR.");
+  }
+}
+
+function setUsageMode(mode) {
+  const normalized = mode === "multiuser" ? "multiuser" : "personal";
+  systemSettings = { ...systemSettings, usageMode: normalized };
+  saveSystemSettings(systemSettings);
+
+  if (normalized === "personal") {
+    const existingAdmin = getStoredUsers().find(u => u.role === "superadmin" && u.active !== false) || { ...PERSONAL_SUPERADMIN_USER };
+    USERS = [existingAdmin];
+    saveUsers(USERS);
+    activeUser = existingAdmin;
+    saveActiveUser(activeUser);
+    applyRolePermissions();
+    applyUsageModeUI();
+    renderAllViews();
+    showToast(t("msgModeSwitchedPersonal"));
+  } else {
+    let stored = getStoredUsers();
+    if (stored.length <= 1) {
+      const existingAdmin = stored[0] || { ...PERSONAL_SUPERADMIN_USER };
+      const teamExtras = INITIAL_USERS.filter(u => u.id !== existingAdmin.id).map(u => ({ ...u }));
+      stored = [existingAdmin, ...teamExtras];
+      saveUsers(stored);
+    }
+    USERS = stored;
+    applyRolePermissions();
+    applyUsageModeUI();
+    renderAllViews();
+    showToast(t("msgModeSwitchedMultiUser"));
+  }
+}
+
+function debounce(fn, wait = 200) {
+  let timer = null;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), wait);
+  };
+}
+
 function switchActiveUser(userId) {
   USERS = getStoredUsers();
   const target = USERS.find(u => u.id === userId);
@@ -678,6 +746,58 @@ function bindGlobalEvents() {
       renderResumeTable();
     }
   });
+  const debouncedFilterSearch = debounce(() => {
+    currentPage = 1;
+    syncFiltersToUrl();
+    renderResumeTable();
+  }, 200);
+  document.getElementById("searchCandidateName")?.addEventListener("input", debouncedFilterSearch);
+  document.getElementById("searchKeyword")?.addEventListener("input", debouncedFilterSearch);
+
+  // Centralized delegated handler for migrated data-action buttons (CSP-safe, zero inline onclick)
+  if (!document.body.dataset.globalActionBound) {
+    document.body.dataset.globalActionBound = "1";
+    document.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-action");
+      const arg = btn.getAttribute("data-arg");
+      switch (action) {
+        case "switch-view":
+          if (arg) switchWorkspaceView(arg);
+          break;
+        case "mark-all-read":
+          notifications.forEach(n => { n.read = true; });
+          saveNotifications(notifications);
+          renderNotifications();
+          break;
+        case "client-subtab":
+          if (arg) switchClientSubtab(arg);
+          break;
+        case "set-usage-mode":
+          if (arg) setUsageMode(arg);
+          break;
+        case "cal-view":
+          if (arg) switchCalendarViewMode(arg);
+          break;
+        case "cal-today":
+          goToTodayCalendar();
+          break;
+        case "cal-month":
+          changeCalendarMonth(parseInt(arg || "0", 10));
+          break;
+        case "demo-scenario":
+          runDemoScenario(parseInt(arg || "0", 10));
+          break;
+        case "reset-demo-data":
+          resetAllDemoData();
+          break;
+        case "print-page":
+          window.print();
+          break;
+      }
+    });
+  }
   document.getElementById("searchStateSelect")?.addEventListener("change", e => {
     currentStageFilter = e.target.value;
     currentPage = 1;
@@ -2704,18 +2824,31 @@ function renderNotifications() {
 /**
  * 12. SECONDARY WORKSPACE VIEWS & ADVANCED ATS MODULES
  */
-function renderSecondaryViews() {
+function renderSecondaryViews(forceAll = false) {
   renderNotifications();
-  renderConsultantBusinessHub();
-  renderWarrantyTracker();
-  renderClientCompaniesView();
-  renderAdvancedAnalytics();
-  renderAuditLogsView();
-  renderMasterDataLists();
   renderUserManagementList();
-  renderCareerPortal();
-  renderInterviewCalendar();
-  syncSystemSettingsInputs();
+  applyUsageModeUI();
+  if (forceAll || currentView === "recList") {
+    renderConsultantBusinessHub();
+    renderWarrantyTracker();
+  }
+  if (forceAll || currentView === "clientList" || currentView === "careerPortal") {
+    renderClientCompaniesView();
+    renderCareerPortal();
+  }
+  if (forceAll || currentView === "pipelineReport") {
+    renderAdvancedAnalytics();
+  }
+  if (forceAll || currentView === "auditLogs") {
+    renderAuditLogsView();
+  }
+  if (forceAll || currentView === "settings") {
+    renderMasterDataLists();
+    syncSystemSettingsInputs();
+  }
+  if (forceAll || currentView === "interviewCalendar") {
+    renderInterviewCalendar();
+  }
   syncTableResponsiveLabels();
 }
 
@@ -3684,6 +3817,9 @@ function runDemoScenario(index) {
     }
     case 5: {
       // Scenario 5: Client Portal Experience (David Chen at alauda)
+      if (systemSettings.usageMode !== "multiuser") {
+        setUsageMode("multiuser");
+      }
       USERS = getStoredUsers();
       let clientDemoUser = USERS.find(u => u.id === "USR-04");
       if (!clientDemoUser) {
@@ -3919,6 +4055,10 @@ async function resetAllDemoData() {
   });
   if (ok) {
     localStorage.clear();
+    if (typeof CvFileDB !== "undefined" && typeof CvFileDB.clear === "function") {
+      CvFileDB.clear().catch(() => {});
+    }
+    systemSettings = getStoredSystemSettings();
     candidates = getStoredCandidates();
     notifications = getStoredNotifications();
     masterCompanies = getStoredMasterCompanies();
@@ -3931,11 +4071,11 @@ async function resetAllDemoData() {
     activeUser = USERS[0];
     openJobs = getStoredOpenJobs();
     scheduledInterviews = getStoredInterviews();
-    systemSettings = getStoredSystemSettings();
     document.getElementById("demoGuideModal")?.close();
     updateBatchToolbarUI();
-    renderAllViews();
     applyRolePermissions();
+    applyUsageModeUI();
+    renderAllViews();
     showToast("All data successfully restored to default demo state.");
   }
 }
@@ -6152,6 +6292,9 @@ function importFullDatabaseJson(file) {
         if (typeof parsed.systemSettings.duplicateWindowMonths === "number") safeSettings.duplicateWindowMonths = parsed.systemSettings.duplicateWindowMonths;
         if (typeof parsed.systemSettings.agencyFeePercent === "number") safeSettings.agencyFeePercent = parsed.systemSettings.agencyFeePercent;
         if (typeof parsed.systemSettings.warrantyDays === "number") safeSettings.warrantyDays = parsed.systemSettings.warrantyDays;
+        if (parsed.systemSettings.usageMode === "personal" || parsed.systemSettings.usageMode === "multiuser") {
+          safeSettings.usageMode = parsed.systemSettings.usageMode;
+        }
         systemSettings = { ...systemSettings, ...safeSettings };
         saveSystemSettings(systemSettings);
       }

@@ -54,16 +54,26 @@ function migrateLegacyStorageKeys() {
   } catch (e) {}
 }
 
-// Users & Roles sesuai PRD NextKerja (SuperAdmin, Manager, Consultant, Client)
+// Personal Single-User Super Admin & Multi-User Team Preset sesuai PRD NextKerja
+const PERSONAL_SUPERADMIN_USER = {
+  id: "USR-AUL",
+  name: "AUL SuperAdmin",
+  role: "superadmin",
+  roleName: "Super Admin (Full Control)",
+  avatar: "AUL",
+  email: "aul.superadmin@nextkerja.com",
+  active: true
+};
+
 const INITIAL_USERS = [
-  { id: "USR-AUL", name: "AUL SuperAdmin", role: "superadmin", roleName: "Super Admin (Full Control)", avatar: "AUL", email: "aul.superadmin@nextkerja.com", active: true },
+  { ...PERSONAL_SUPERADMIN_USER },
   { id: "USR-01", name: "Rina Wijaya", role: "consultant", roleName: "Consultant (Recruiter)", avatar: "RW", email: "rina.w@nextkerja.com", active: true },
   { id: "USR-02", name: "Budi Hartono", role: "manager", roleName: "Team Manager", avatar: "BH", email: "budi.h@nextkerja.com", active: true },
   { id: "USR-03", name: "Hendra Kusuma", role: "consultant", roleName: "Consultant (Recruiter)", avatar: "HK", email: "hendra.k@nextkerja.com", active: true },
   { id: "USR-04", name: "David Chen", role: "client", roleName: "Client HR (alauda)", clientCompany: "alauda", avatar: "DC", email: "david.chen@alauda.io", active: true }
 ];
 
-let USERS = [...INITIAL_USERS];
+let USERS = [{ ...PERSONAL_SUPERADMIN_USER }];
 
 // Master Status Codes sesuai tabel PRD
 const STATUS_CODES = {
@@ -522,7 +532,14 @@ const I18N = {
     btnResetShort: "Reset",
     btnImportShort: "Import",
     btnExportShort: "Export",
-    lblColsShort: "Columns"
+    lblColsShort: "Columns",
+    lblUsageMode: "Workspace Mode (Personal vs Multi-User)",
+    descUsageMode: "Start in Personal Super Admin mode for private solo usage, or switch to Multi-User RBAC mode anytime for team operations & client demos.",
+    btnModePersonal: "Personal Mode (Super Admin)",
+    btnModeMultiUser: "Multi-User RBAC Mode",
+    badgePersonalMode: "Personal • SuperAdmin",
+    msgModeSwitchedPersonal: "Switched to Personal Mode (Single SuperAdmin).",
+    msgModeSwitchedMultiUser: "Switched to Multi-User RBAC Mode (Role Switcher enabled)."
   },
   id: {
     navTalentMgmt: "Manajemen Talenta",
@@ -959,7 +976,14 @@ const I18N = {
     btnResetShort: "Reset",
     btnImportShort: "Impor",
     btnExportShort: "Ekspor",
-    lblColsShort: "Kolom"
+    lblColsShort: "Kolom",
+    lblUsageMode: "Mode Penggunaan (Pribadi vs Multi-User)",
+    descUsageMode: "Mulai dalam Mode Pribadi Super Admin untuk pemakaian sendiri tanpa distraksi, atau aktifkan Mode Multi-User RBAC kapan saja untuk tim & demo klien.",
+    btnModePersonal: "Mode Pribadi (Super Admin)",
+    btnModeMultiUser: "Mode Multi-User RBAC",
+    badgePersonalMode: "Pribadi • SuperAdmin",
+    msgModeSwitchedPersonal: "Beralih ke Mode Pribadi (1 Akun SuperAdmin).",
+    msgModeSwitchedMultiUser: "Beralih ke Mode Multi-User RBAC (Role Switcher aktif)."
   }
 };
 
@@ -1555,12 +1579,17 @@ function saveVisibleColumns(cols) {
 }
 
 function getStoredUsers() {
+  const settings = getStoredSystemSettings();
+  const fallback = settings.usageMode === "multiuser"
+    ? INITIAL_USERS.map(u => ({ ...u }))
+    : [{ ...PERSONAL_SUPERADMIN_USER }];
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.USERS);
-    if (!raw) return INITIAL_USERS;
-    return JSON.parse(raw);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
   } catch (e) {
-    return INITIAL_USERS;
+    return fallback;
   }
 }
 
@@ -1696,7 +1725,8 @@ function saveInterviews(interviews) {
 const DEFAULT_SYSTEM_SETTINGS = {
   duplicateWindowMonths: 6,
   agencyFeePercent: 18,
-  warrantyDays: 90
+  warrantyDays: 90,
+  usageMode: "personal"
 };
 
 function getStoredSystemSettings() {
