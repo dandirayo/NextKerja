@@ -38,6 +38,8 @@ services:
       PORT: "8096"
       DATABASE_URL: postgres://nextkerja:${NK_DB_PASSWORD}@nextkerja-db:5432/nextkerja
       LOCAL_UPLOAD_DIR: /data/uploads
+      AUTH_USERNAME: ${AUTH_USERNAME:-}
+      AUTH_PASSWORD_HASH: ${AUTH_PASSWORD_HASH:-}
       GOOGLE_DRIVE_FOLDER_ID: ${GOOGLE_DRIVE_FOLDER_ID:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}

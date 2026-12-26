@@ -1,6 +1,7 @@
 /**
- * NextKerja VPS PostgreSQL + Google Drive Auto-Sync Adapter
+ * NextKerja VPS PostgreSQL + Google Drive Auto-Sync & Auth Guard Adapter
  * - Active automatically when hosted on VPS with /api/health (e.g. https://nextkerja.my.id)
+ * - Redirects unauthenticated visitors to /login.html when server authRequired === true
  * - Silently stays in 100% Offline-First mode on file:// or static GitHub Pages
  */
 (function () {
@@ -42,8 +43,11 @@
       } catch (_) {}
       fetch(`/api/state/${encodeURIComponent(apiKey)}`, {
         method: "PUT",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ payload })
+      }).then(r => {
+        if (r.status === 401) window.location.replace("/login.html");
       }).catch(() => {});
     }, 300));
   }
@@ -70,6 +74,7 @@
         if (vpsActive && typeof dataUrl === "string" && dataUrl.startsWith("data:")) {
           fetch("/api/cv", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               fileKey,
@@ -88,7 +93,7 @@
         const localData = await origGet(fileKey);
         if (localData || !vpsActive || !fileKey) return localData;
         try {
-          const resp = await fetch(`/api/cv/${encodeURIComponent(fileKey)}`);
+          const resp = await fetch(`/api/cv/${encodeURIComponent(fileKey)}`, { credentials: "same-origin" });
           if (!resp.ok) return null;
           const blob = await resp.blob();
           return await new Promise((resolve) => {
@@ -107,10 +112,28 @@
       window.CvFileDB.delete = async function (fileKey) {
         const res = await origDelete(fileKey);
         if (vpsActive && fileKey) {
-          fetch(`/api/cv/${encodeURIComponent(fileKey)}`, { method: "DELETE" }).catch(() => {});
+          fetch(`/api/cv/${encodeURIComponent(fileKey)}`, {
+            method: "DELETE",
+            credentials: "same-origin"
+          }).catch(() => {});
         }
         return res;
       };
+    }
+  }
+
+  function setupLogoutButton() {
+    const btn = document.getElementById("btnVpsLogout");
+    if (!btn) return;
+    btn.style.display = "inline-flex";
+    if (!btn.dataset.logoutBound) {
+      btn.dataset.logoutBound = "1";
+      btn.addEventListener("click", async () => {
+        try {
+          await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+        } catch (_) {}
+        window.location.replace("/login.html");
+      });
     }
   }
 
@@ -118,11 +141,21 @@
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 1800);
-      const res = await fetch("/api/health", { signal: ctrl.signal });
+      const res = await fetch("/api/health", { signal: ctrl.signal, credentials: "same-origin" });
       clearTimeout(timer);
       if (!res.ok) return;
       const health = await res.json();
       if (!health || !health.ok) return;
+
+      // Enforce login when server auth is enabled
+      if (health.authRequired) {
+        const meRes = await fetch("/api/auth/me", { credentials: "same-origin" });
+        if (!meRes.ok) {
+          window.location.replace("/login.html");
+          return;
+        }
+        setupLogoutButton();
+      }
 
       vpsActive = true;
       window.NEXTKERJA_VPS_ACTIVE = true;
@@ -131,7 +164,11 @@
       hookLocalStorage();
       hookCvFileDB();
 
-      const stateRes = await fetch("/api/state");
+      const stateRes = await fetch("/api/state", { credentials: "same-origin" });
+      if (stateRes.status === 401) {
+        window.location.replace("/login.html");
+        return;
+      }
       if (stateRes.ok) {
         const json = await stateRes.json();
         if (json && json.ok && json.state && Object.keys(json.state).length > 0) {

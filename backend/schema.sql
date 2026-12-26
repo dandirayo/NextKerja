@@ -20,3 +20,13 @@ CREATE TABLE IF NOT EXISTS nk_cv_files (
 
 CREATE INDEX IF NOT EXISTS idx_nk_cv_candidate ON nk_cv_files (candidate_id);
 CREATE INDEX IF NOT EXISTS idx_nk_state_updated ON nk_state (updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS nk_sessions (
+  token_hash  TEXT PRIMARY KEY,
+  username    TEXT NOT NULL,
+  role        TEXT NOT NULL DEFAULT 'superadmin',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at  TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_nk_sessions_expires ON nk_sessions (expires_at);
